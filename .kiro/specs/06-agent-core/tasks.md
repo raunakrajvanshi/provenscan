@@ -1,0 +1,39 @@
+# Tasks: Agent core (LangChain)
+
+Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
+
+- [ ] 1. Build the plan
+  - [ ] 1.1 Create jobs and the coverage ledger
+    - _Requirements: 1.1, 1.2, 1.4_
+  - [ ] 1.2 Add not-applicable evidence and reviewer decision
+    - _Requirements: 1.3_
+
+- [ ] 2. Build shared tools
+  - [ ] 2.1 Write framework-neutral tools and data types
+    - _Requirements: 2.1, 4.1_
+  - [ ] 2.2 Add account aliases and untrusted-text marking
+    - _Requirements: 2.3, 2.4_
+  - [ ] 2.3 Add a test that lists tools and fails on extras
+    - _Requirements: 2.2_
+
+- [ ] 3. Build the LangChain runner
+  - [ ] 3.1 Implement `AgentRunner` with `create_agent`
+    - _Requirements: 4.2_
+  - [ ] 3.2 Add limits and keep evidence when they are reached
+    - _Requirements: 3.1, 3.4_
+  - [ ] 3.3 Add checkpoints, resume and refusal handling
+    - _Requirements: 3.2, 3.3_
+
+- [ ] 4. Add traces
+  - [ ] 4.1 Record steps, tokens and time under a run ID
+    - _Requirements: 5.1_
+  - [ ] 4.2 Redact secrets and test with planted ones
+    - _Requirements: 5.2_
+
+- [ ] 5. Test the whole loop
+  - [ ] 5.1 Run with the fake model for every final status
+    - _Requirements: 1.2, 3.4_
+  - [ ] 5.2 Add the prompt-injection test
+    - _Requirements: 2.4_
+  - [ ] 5.3 Run one real job per area on a development app
+    - _Requirements: 4.2_
