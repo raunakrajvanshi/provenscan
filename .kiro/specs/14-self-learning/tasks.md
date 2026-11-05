@@ -1,0 +1,35 @@
+# Tasks: Self-learning
+
+Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
+
+- [ ] 1. Collect feedback
+  - [ ] 1.1 Store decisions with reasons and versions
+    - _Requirements: 1.1_
+  - [ ] 1.2 Mark copied project text as data
+    - _Requirements: 4.3_
+
+- [ ] 2. Build lessons
+  - [ ] 2.1 Draft lessons from repeated patterns
+    - _Requirements: 1.2_
+  - [ ] 2.2 Add approval and private or shared scope
+    - _Requirements: 1.3, 4.2_
+
+- [ ] 3. Build the false-alarm model
+  - [ ] 3.1 Train and test with data split by app
+    - _Requirements: 2.1_
+  - [ ] 3.2 Label and order the queue without hiding anything
+    - _Requirements: 2.2_
+  - [ ] 3.3 Add the not-enough-data path
+    - _Requirements: 2.3_
+
+- [ ] 4. Control releases
+  - [ ] 4.1 Package bundles and block protected files
+    - _Requirements: 3.1, 4.1_
+  - [ ] 4.2 Add the gate, holdout protection and rollback
+    - _Requirements: 3.2, 3.3, 3.4_
+  - [ ] 4.3 Show that a deliberately bad bundle is rejected
+    - _Requirements: 3.2_
+
+- [ ] 5. Show the result
+  - [ ] 5.1 Compare with and without learning, and publish either outcome
+    - _Requirements: 5.1, 5.2_
