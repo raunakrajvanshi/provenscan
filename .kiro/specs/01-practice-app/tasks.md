@@ -35,7 +35,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 3.1_
 
 - [ ] 5. Run the early model check
-  - [ ] 5.1 Write representative tasks and the runner
+  - [x] 5.1 Write representative tasks and the runner
     - _Requirements: 5.1_
   - [ ] 5.2 Produce the report and review it with the project lead
     - _Requirements: 5.2, 5.3_
