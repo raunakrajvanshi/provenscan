@@ -1,0 +1,57 @@
+# The practice app is deliberately vulnerable. Everything here sits on an internal network:
+# no published ports and no route to the internet.
+name: practice-app
+
+x-locked-down: &locked-down
+  networks: [target-net]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  db:
+    image: postgres:17-alpine
+    networks: [target-net]
+    environment:
+      POSTGRES_PASSWORD: lab-only-superuser
+    volumes:
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "clinic_test_3", "-c", "SELECT 1"]
+      interval: 1s
+      retries: 40
+
+  keyhost:
+    <<: *locked-down
+    image: practice-app:base
+    command: ["python", "-m", "practice_app.keyhost"]
+
+  app:
+    <<: *locked-down
+    image: practice-app:${VARIANT:-vulnerable-0}
+    environment:
+      DATABASE_URL: postgresql://clinic:lab-only@db/clinic
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket,urllib.request as u; u.urlopen(f'http://{socket.gethostname()}:8080/health')"]
+      interval: 1s
+      retries: 40
+
+  runner:
+    <<: *locked-down
+    image: practice-app:runner
+    profiles: [tools]
+    environment:
+      TEST_DATABASE_URL: postgresql://clinic:lab-only@db/clinic_test_${SHARD:-1}
+    volumes:
+      - ../evaluation_store:/store:ro
+    depends_on:
+      db: {condition: service_healthy}
+      keyhost: {condition: service_started}
+
+networks:
+  target-net:
+    internal: true

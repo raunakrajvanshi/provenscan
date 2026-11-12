@@ -10,10 +10,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 1.3 Generate seed data with canary markers
     - _Requirements: 1.3_
 
-- [ ] 2. Contain it
-  - [ ] 2.1 Write the container setup with a private network and public-interface guard
+- [x] 2. Contain it
+  - [x] 2.1 Write the container setup with a private network and public-interface guard
     - _Requirements: 4.1, 4.2_
-  - [ ] 2.2 Add the reset command and time it
+  - [x] 2.2 Add the reset command and time it
     - _Requirements: 4.3_
 
 - [ ] 3. Plant the loopholes
