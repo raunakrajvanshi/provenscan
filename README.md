@@ -37,7 +37,7 @@ Option 1 is complete after stage 4, and Option 2 after stage 5.
 ## Decide before building
 | Decision | Who | Blocks |
 |---|---|---|
-| Will the AI model do this kind of testing? | Early check says [go](reports/model-check.md). Project lead to review | 05 onwards |
+| Will the AI model do this kind of testing? | Yes. The early check says [go](reports/model-check.md), reviewed by the project lead | 05 onwards |
 | How will ProvenScan access the AI model? The early check used a signed-in Claude Code. LangChain needs API access | Project lead | 06 |
 | Are the weights, limits and severities right? | Security team | 11 |
 | Can project data and code go to the AI provider? | Security and legal | 13 and the pilot |
