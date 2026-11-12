@@ -27,9 +27,9 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 2.1, 2.3_
 
 - [ ] 4. Build variants and keys
-  - [ ] 4.1 Add the seeded variant builder
+  - [x] 4.1 Add the seeded variant builder
     - _Requirements: 2.4_
-  - [ ] 4.2 Generate answer keys into the evaluation store only
+  - [x] 4.2 Generate answer keys into the evaluation store only
     - _Requirements: 3.2, 3.3_
   - [ ] 4.3 Run all reference proofs against the repaired profile
     - _Requirements: 3.1_
