@@ -2,8 +2,8 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Build the base app
-  - [ ] 1.1 Create the FastAPI project, database schema and OpenAPI file
+- [x] 1. Build the base app
+  - [x] 1.1 Create the FastAPI project, database schema and OpenAPI file
     - _Requirements: 1.1_
   - [x] 1.2 Add roles, clinics and the permission table
     - _Requirements: 1.2, 1.4_
