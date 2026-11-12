@@ -16,14 +16,14 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.2 Add the reset command and time it
     - _Requirements: 4.3_
 
-- [ ] 3. Plant the loopholes
+- [x] 3. Plant the loopholes
   - [x] 3.1 Add the flaw file and `is_on` helper
     - _Requirements: 2.2_
   - [x] 3.2 Plant RBAC-01 to RBAC-08 with reference proofs
     - _Requirements: 2.1, 2.2_
   - [x] 3.3 Plant SQLI-01 to SQLI-07 with reference proofs
     - _Requirements: 2.1, 2.2_
-  - [ ] 3.4 Plant JWT-01 to JWT-08 on separate verifiers with reference proofs
+  - [x] 3.4 Plant JWT-01 to JWT-08 on separate verifiers with reference proofs
     - _Requirements: 2.1, 2.3_
 
 - [ ] 4. Build variants and keys
