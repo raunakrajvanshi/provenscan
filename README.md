@@ -1,1 +1,43 @@
-# provenscan
+# ProvenScan
+
+ProvenScan is an AI security checker. It tests a project with its owner's consent, proves what it finds and gives a score out of 100. **Module 01, the practice app, is built.** See [how to run it](practice_app/README.md). The other modules are specs only.
+
+The layout follows Kiro specs: one folder per module, each with `requirements.md`, `design.md` and `tasks.md`. As in Kiro's Quick Spec mode, all three files were drafted together. Review them before any code is written.
+
+## Read first
+- [Product rules](.kiro/steering/product.md)
+- [Technology choices](.kiro/steering/tech.md)
+- [Folder structure and how to use a spec](.kiro/steering/structure.md)
+- [The 23 tests](.kiro/steering/test-catalogue.md)
+
+## Modules
+| Stage | Module | Needs first |
+|---|---|---|
+| 1. Practice app | [01 Practice app](.kiro/specs/01-practice-app/requirements.md) | None |
+| 2. Safety gate | [02 Consent and options](.kiro/specs/02-consent-and-options/requirements.md) | None |
+| | [03 Safety gateway](.kiro/specs/03-safety-gateway/requirements.md) | 02 |
+| 3. First AI tester | [04 Knowledge library (RAG)](.kiro/specs/04-knowledge-library/requirements.md) | None |
+| | [05 Evaluation (evals)](.kiro/specs/05-evaluation/requirements.md) | 01, 03 |
+| | [06 Agent core (LangChain)](.kiro/specs/06-agent-core/requirements.md) | 03, 04, 05 |
+| | [07 RBAC checks](.kiro/specs/07-rbac-checks/requirements.md) | 06 |
+| | [08 SQL injection checks](.kiro/specs/08-sql-injection-checks/requirements.md) | 06 |
+| | [09 JWT checks](.kiro/specs/09-jwt-checks/requirements.md) | 06 |
+| | [10 Findings and review](.kiro/specs/10-findings-and-review/requirements.md) | 03, 06 |
+| 4. Score and report | [11 Security score](.kiro/specs/11-security-score/requirements.md) | 10 |
+| | [12 Reports and dashboard](.kiro/specs/12-reports-and-dashboard/requirements.md) | 02, 10, 11 |
+| 5. Code inspection | [13 Code inspection](.kiro/specs/13-code-inspection/requirements.md) | 02, 03, 04, 06, 10 |
+| 6. Learning | [14 Self-learning](.kiro/specs/14-self-learning/requirements.md) | 04, 05, 10 |
+| 7. Comparison | [15 Framework comparison](.kiro/specs/15-framework-comparison/requirements.md) | 05 to 09 |
+| 8. Pilot | Plan to be written after stage 4 | 01 to 12 |
+
+Option 1 is complete after stage 4, and Option 2 after stage 5.
+
+**Can be built in parallel:** 01, 02 and 04 at the start, then 07, 08, 09 and 10 after 06.
+
+## Decide before building
+| Decision | Who | Blocks |
+|---|---|---|
+| Will the AI model do this kind of testing? | Early check says [go](reports/model-check.md). Project lead to review | 05 onwards |
+| How will ProvenScan access the AI model? The early check used a signed-in Claude Code. LangChain needs API access | Project lead | 06 |
+| Are the weights, limits and severities right? | Security team | 11 |
+| Can project data and code go to the AI provider? | Security and legal | 13 and the pilot |
