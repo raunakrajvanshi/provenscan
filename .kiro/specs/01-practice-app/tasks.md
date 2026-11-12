@@ -5,9 +5,9 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 1. Build the base app
   - [ ] 1.1 Create the FastAPI project, database schema and OpenAPI file
     - _Requirements: 1.1_
-  - [ ] 1.2 Add roles, clinics and the permission table
+  - [x] 1.2 Add roles, clinics and the permission table
     - _Requirements: 1.2, 1.4_
-  - [ ] 1.3 Generate seed data with canary markers
+  - [x] 1.3 Generate seed data with canary markers
     - _Requirements: 1.3_
 
 - [ ] 2. Contain it
