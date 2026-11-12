@@ -17,7 +17,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 4.3_
 
 - [ ] 3. Plant the loopholes
-  - [ ] 3.1 Add the flaw file and `is_on` helper
+  - [x] 3.1 Add the flaw file and `is_on` helper
     - _Requirements: 2.2_
   - [ ] 3.2 Plant RBAC-01 to RBAC-08 with reference proofs
     - _Requirements: 2.1, 2.2_

@@ -1,0 +1,40 @@
+[project]
+name = "provenscan"
+version = "0.1.0"
+description = "ProvenScan: a consent-based AI security checker"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=45",
+    "fastapi>=0.120",
+    "httpx>=0.28",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.10",
+    "pyjwt>=2.10",
+    "pyyaml>=6",
+    "uvicorn>=0.34",
+]
+
+[dependency-groups]
+dev = ["pyright>=1.1.400", "pytest>=8", "ruff>=0.12", "types-pyyaml>=6"]
+model = ["anthropic>=2"]
+
+[tool.uv]
+default-groups = ["dev", "model"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
+ignore = ["B008"] # FastAPI declares dependencies in default arguments
+
+[tool.pytest.ini_options]
+addopts = "-q -m 'not lab'"
+testpaths = ["tests"]
+markers = ["lab: needs the private Docker network and database"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["practice_app", "tests"]
+reportUnusedFunction = false # routes are registered by decorators
