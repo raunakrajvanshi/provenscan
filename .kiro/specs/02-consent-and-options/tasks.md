@@ -22,8 +22,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.2 Expose `check` for other modules
     - _Requirements: 4.2_
 
-- [ ] 4. Try it end to end
-  - [ ] 4.1 Add command-line steps to create, approve and withdraw
+- [x] 4. Try it end to end
+  - [x] 4.1 Add command-line steps to create, approve and withdraw
     - _Requirements: 1.1, 2.1, 3.2_
   - [ ]* 4.2 Add property tests for random call sequences
     - _Requirements: 2.1, 3.1, 3.3_

@@ -1,0 +1,17 @@
+# Option 1: the product and its documents. Change every value, then run:
+#   uv run provenscan consent create --file examples/consent-option-1.yaml --by "Olive Owner"
+project: Practice booking app
+owner: Olive Owner
+option: product_docs
+client_owned: false          # true means the client must approve too
+targets:                     # exact addresses of test systems only
+  - scheme: http
+    host: app
+    port: 8080
+    path_prefix: /
+    environment: test
+areas: [rbac, sqli, jwt]
+off_limits: [/health]        # use [] if nothing is off limits
+emergency_contact: "+1 555 0100"
+starts_at: 2027-01-04T09:00:00+05:30
+ends_at: 2027-01-08T18:00:00+05:30   # 30 days at most
