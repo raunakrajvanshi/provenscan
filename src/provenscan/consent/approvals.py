@@ -60,3 +60,6 @@ def check(
         raise ConsentError(f"only a security lead can give the {new.kind} approval")
     if new.kind == "client" and not (new.reference or "").strip():
         raise ConsentError("the client approval needs a reference to the client's written approval")
+    pair = {"owner": "security", "security": "owner"}
+    if any(a.kind == pair.get(new.kind) and same_person(a.by, new.by) for a in given):
+        raise ConsentError("the owner and security approvals must come from different people")

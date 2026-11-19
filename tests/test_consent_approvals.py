@@ -56,3 +56,14 @@ def test_an_approval_counts_once() -> None:
     given = (approval("owner", OWNER),)
     with pytest.raises(ConsentError, match="already given"):
         check(parse_details(request()), given, approval("owner", OWNER), LEADS)
+
+
+@pytest.mark.parametrize("spelling", [OWNER, "olive owner", " Olive  Owner ", "Ｏlive Owner"])
+@pytest.mark.parametrize("first", ["owner", "security"])
+def test_one_person_cannot_give_both_approvals(first: ApprovalKind, spelling: str) -> None:
+    """Even an owner who is also a security lead needs a second person."""
+    second: ApprovalKind = "security" if first == "owner" else "owner"
+    given = (approval(first, OWNER),)
+    leads = (*LEADS, OWNER)
+    with pytest.raises(ConsentError, match="different people"):
+        check(parse_details(request()), given, approval(second, spelling), leads)
