@@ -12,7 +12,7 @@ RUN --mount=type=secret,id=ca with-ca uv sync -q --frozen --no-default-groups --
 FROM tools AS runner
 RUN --mount=type=secret,id=ca with-ca uv sync -q --frozen --no-default-groups --group dev --no-install-project
 COPY practice_app practice_app
-COPY tests tests
+COPY tests/__init__.py tests/test_practice_app_lab.py tests/
 USER nobody
 CMD ["pytest", "-m", "lab", "-p", "no:cacheprovider"]
 

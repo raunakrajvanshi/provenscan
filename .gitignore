@@ -2,6 +2,8 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+# Consent records and their key
+data/
 # Answer keys and passwords for the practice apps. Never give the tester access.
 evaluation_store/
 tester_packs/
