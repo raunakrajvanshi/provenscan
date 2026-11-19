@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far only `practice_app/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `examples/` and `tests/` exist.
 
 ```
 provenscan/
@@ -8,6 +8,7 @@ provenscan/
   .kiro/specs/            one folder per module
   practice_app/           01
   src/provenscan/
+    cli.py                the `provenscan` command
     consent/              02
     gateway/              03
     library/              04
@@ -21,6 +22,8 @@ provenscan/
     code_inspection/      13
     learning/             14
   library_data/catalogue/ 04  one file per test
+  examples/               sample permission requests
+  data/                   consent records and their key, never in git
   tests/
 ```
 
