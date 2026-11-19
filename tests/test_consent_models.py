@@ -1,9 +1,10 @@
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
 from provenscan.consent.models import ConsentError, parse_details
-from tests.consent_samples import request
+from tests.consent_samples import START, request
 
 
 @pytest.mark.parametrize("option", [1, 2])
@@ -49,3 +50,44 @@ def test_option_2_needs_one_exact_commit(commit: str) -> None:
     scope = {**request(2)["code_scope"], "commit": commit}
     with pytest.raises(ConsentError, match="full commit ID"):
         parse_details(request(2, code_scope=scope))
+
+
+def _target(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"targets": [{**request()["targets"][0], **changes}]}
+
+
+def test_live_systems_are_rejected() -> None:
+    with pytest.raises(ConsentError, match="live systems can't be tested"):
+        parse_details(request(**_target(environment="live")))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"host": "*.example.test"},
+        {"host": "user@app"},
+        {"host": "App"},
+        {"host": ""},
+        {"path_prefix": "/a/../b"},
+        {"path_prefix": "/*"},
+        {"path_prefix": "api"},
+        {"path_prefix": "/%2e%2e"},
+        {"port": 0},
+    ],
+)
+def test_targets_must_be_exact(changes: dict[str, Any]) -> None:
+    with pytest.raises(ConsentError):
+        parse_details(request(**_target(**changes)))
+
+
+@pytest.mark.parametrize(
+    ("days", "limit", "accepted"),
+    [(30, 30, True), (31, 30, False), (31, 90, False), (7, 7, True), (8, 7, False), (0, 30, False)],
+)
+def test_permission_length(days: int, limit: int, accepted: bool) -> None:
+    data = request(ends_at=START + timedelta(days=days))
+    if accepted:
+        parse_details(data, limit)
+    else:
+        with pytest.raises(ConsentError):
+            parse_details(data, limit)

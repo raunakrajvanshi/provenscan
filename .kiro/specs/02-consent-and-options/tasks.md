@@ -2,10 +2,10 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Model the record
+- [x] 1. Model the record
   - [x] 1.1 Define the schema, required fields and option rules
     - _Requirements: 1.1, 1.2_
-  - [ ] 1.2 Reject live targets and over-long permissions
+  - [x] 1.2 Reject live targets and over-long permissions
     - _Requirements: 1.3, 1.4_
 
 - [ ] 2. Build the state machine
