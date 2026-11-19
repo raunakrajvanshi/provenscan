@@ -17,7 +17,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 3.1, 3.2, 3.3_
 
 - [ ] 3. Make it auditable
-  - [ ] 3.1 Add append-only history and the digest check
+  - [x] 3.1 Add append-only history and the digest check
     - _Requirements: 4.1, 4.3_
   - [ ] 3.2 Expose `check` for other modules
     - _Requirements: 4.2_
