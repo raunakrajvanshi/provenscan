@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
 # Consent records and their key
 data/
 # Answer keys and passwords for the practice apps. Never give the tester access.
