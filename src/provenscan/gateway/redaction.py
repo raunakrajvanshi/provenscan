@@ -33,7 +33,8 @@ class Redactor:
     def learn(self, secret: str) -> None:
         """Remember an exact secret, such as a session token, so that it's always removed."""
         if secret:
-            self._known |= _forms(secret)
+            # A new set each time, because other requests may be reading the old one.
+            self._known = self._known | _forms(secret)
 
     def secrets(self, text: str) -> str:
         """For the tester: no passwords or tokens. The rest of the target's reply is kept."""

@@ -18,12 +18,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.4 Pause on target distress
     - _Requirements: 2.2_
 
-- [ ] 3. Add human control
+- [x] 3. Add human control
   - [x] 3.1 Hold risky requests and accept single-use approvals
     - _Requirements: 3.1, 3.3_
   - [x] 3.2 Reject on timeout
     - _Requirements: 3.2_
-  - [ ] 3.3 Add the stop command and fail-closed behaviour
+  - [x] 3.3 Add the stop command and fail-closed behaviour
     - _Requirements: 4.1, 4.2_
 
 - [ ] 4. Add the audit log
