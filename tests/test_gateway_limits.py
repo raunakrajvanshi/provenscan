@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from provenscan.gateway.limits import check_limits
+from provenscan.gateway.limits import check_limits, distress
 from provenscan.gateway.models import Blocked, Limits
 from provenscan.gateway.records import Records, Run
 from provenscan.gateway.risk import changes_data, endpoint, requested_delay, size
@@ -120,3 +120,35 @@ def test_endpoints_group_ids_and_test_values() -> None:
     assert endpoint("http://a:1", "/notes/7/x") == "http://a:1/notes/*/x"
     assert endpoint("", "/notes/1%20OR%201=1") == endpoint("", "/notes/2")
     assert size("/a", {}, "é") == 2 + 2 + 2
+
+
+def replies(records: Records, *seen: tuple[float, bool], run: str = "R") -> str:
+    with records.open() as db:
+        for seconds, failed in seen:
+            db.finish_send(db.add_send(run, 1001, "app/a", 0), seconds, failed=failed)
+        return distress(db, db.runs("R")[0])
+
+
+def test_repeated_failures_are_noticed(records: Records) -> None:
+    good, bad = (0.1, False), (0.1, True)
+    assert not replies(records, bad, good, bad, good, bad, good, bad, good)
+    assert replies(records, bad) == "5 of the last 9 requests failed"
+
+
+def test_old_failures_and_other_runs_do_not_count(records: Records) -> None:
+    good, bad = (0.1, False), (0.1, True)
+    assert not replies(records, bad, bad, bad, bad, run="other")
+    assert not replies(records, bad, bad, bad, bad, *[good] * 9, bad)
+
+
+def test_slow_replies_are_noticed_but_one_slow_reply_is_not(records: Records) -> None:
+    assert not replies(records, *[(0.1, False)] * 4, (9, False), (0.1, False))
+    assert "about 3.0 seconds" in replies(records, *[(3, False)] * 3)
+
+
+def test_a_resumed_run_gets_a_fresh_start(records: Records) -> None:
+    assert replies(records, *[(0.1, True)] * 5)
+    with records.open() as db:
+        db.set_state("R", "running")
+    assert not replies(records)
+    assert replies(records, *[(0.1, True)] * 5)
