@@ -5,10 +5,8 @@ entry is sealed with a secret key and linked to the one before, so changing, add
 entry without the key is detected.
 """
 
-import hashlib
 import hmac
 import json
-import os
 import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -18,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from provenscan.consent.models import ConsentError
+from provenscan.sealed import SealError, load_key, seal
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS history (
@@ -47,22 +46,6 @@ class Entry:
     body: dict[str, Any]
 
 
-def load_key(path: Path) -> bytes:
-    """Read the sealing key, or create it on first use so that only this user can read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        key = path.read_bytes()
-        if len(key) < 32:
-            raise ConsentError(f"the key file {path} is damaged") from None
-        return key
-    with os.fdopen(handle, "wb") as file:
-        key = os.urandom(32)
-        file.write(key)
-    return key
-
-
 class History:
     """One locked look at the history. It's checked from the start before anything is trusted."""
 
@@ -71,7 +54,7 @@ class History:
         self._entries, self._last_seal = self._verified()
 
     def _seal(self, *parts: object) -> str:
-        return hmac.new(self._key, json.dumps(parts).encode(), hashlib.sha256).hexdigest()
+        return seal(self._key, *parts)
 
     def _verified(self) -> tuple[list[Entry], str]:
         entries: list[Entry] = []
@@ -112,7 +95,10 @@ class History:
 class Store:
     def __init__(self, path: Path, key_path: Path | None = None) -> None:
         self._path = path
-        self._key = load_key(key_path or path.with_suffix(".key"))
+        try:
+            self._key = load_key(key_path or path.with_suffix(".key"))
+        except SealError as error:
+            raise ConsentError(str(error)) from error
 
     @contextmanager
     def open(self) -> Generator[History]:
