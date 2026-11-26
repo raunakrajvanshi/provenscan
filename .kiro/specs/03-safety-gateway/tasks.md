@@ -9,7 +9,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.5_
 
 - [ ] 2. Build the rule engine
-  - [ ] 2.1 Add consent and exact scope checks
+  - [x] 2.1 Add consent and exact scope checks
     - _Requirements: 1.1, 1.2_
   - [ ] 2.2 Pin resolved addresses and re-check redirects
     - _Requirements: 1.3, 1.4_

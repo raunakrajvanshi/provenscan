@@ -11,7 +11,12 @@ Option = Literal["product_docs", "product_docs_code"]
 Area = Literal["rbac", "sqli", "jwt"]
 MAX_DAYS = 30
 _HOST = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:]+\]")
+_ODD_PATH = re.compile(r"[*?#%;\\\s]|//|(^|/)\.{1,2}(/|$)")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _is_exact_path(text: str) -> bool:
+    return text.startswith("/") and not _ODD_PATH.search(text)
 
 
 class ConsentError(Exception):
@@ -37,7 +42,7 @@ class Target(_Strict):
             raise ValueError("live systems can't be tested, use a test copy")
         if not _HOST.fullmatch(self.host):
             raise ValueError("host must be one exact lower-case name or address")
-        if not self.path_prefix.startswith("/") or re.search(r"[*?#%\\]|\.\.", self.path_prefix):
+        if not _is_exact_path(self.path_prefix):
             raise ValueError("path_prefix must start with / and be exact")
         return self
 
@@ -77,6 +82,8 @@ class ConsentDetails(_Strict):
     def _consistent(self) -> "ConsentDetails":
         if self.ends_at <= self.starts_at:
             raise ValueError("ends_at must be after starts_at")
+        if not all(map(_is_exact_path, self.off_limits)):
+            raise ValueError("off_limits must be exact paths that start with /")
         if self.option == "product_docs_code" and self.code_scope is None:
             raise ValueError("Option 2 needs code_scope")
         if self.option == "product_docs" and self.code_scope is not None:

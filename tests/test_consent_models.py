@@ -91,3 +91,9 @@ def test_permission_length(days: int, limit: int, accepted: bool) -> None:
     else:
         with pytest.raises(ConsentError):
             parse_details(data, limit)
+
+
+@pytest.mark.parametrize("item", ["health", "/a/../b", "/a*", "http://app/health", "/a//b", ""])
+def test_off_limits_must_be_paths_the_gateway_can_enforce(item: str) -> None:
+    with pytest.raises(ConsentError, match="off_limits"):
+        parse_details(request(off_limits=[item]))
