@@ -7,6 +7,7 @@ is one locked transaction that also writes the log.
 import hmac
 import json
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -175,6 +176,8 @@ class Session:
     def log(self, at: float, event: str, **details: object) -> int:
         """Add an entry. A log that was cut short or altered at the end can't be continued."""
         last = self._db.execute("SELECT seq, seal FROM log ORDER BY seq DESC LIMIT 1").fetchone()
+        if last is None and event != "created":
+            raise LogError("the log is missing")
         self._check_head(last)
         seq, previous = (last[0] + 1, last[1]) if last else (1, "")
         time = datetime.fromtimestamp(at, UTC).isoformat()
@@ -194,6 +197,31 @@ class Session:
         if not last or not head or not hmac.compare_digest(head[0], seal(self._key, "head", *last)):
             raise LogError("the newest log entries are missing or altered")
 
+    def verify(self) -> tuple[int, str]:
+        """Check every entry and every piece of evidence. Return the count and the last seal."""
+        previous, last = "", None
+        for expected, (seq, text, sealed) in enumerate(
+            self._db.execute("SELECT seq, entry, seal FROM log ORDER BY seq").fetchall(), 1
+        ):
+            right = seal(self._key, "entry", expected, text, previous)
+            if seq != expected or not hmac.compare_digest(sealed, right):
+                raise LogError(f"the log was altered at entry {expected}")
+            entry = json.loads(text)
+            if entry["event"] == "reply" and not self._has(entry):
+                raise LogError(f"the evidence for entry {expected} is missing or altered")
+            previous, last = sealed, (seq, sealed)
+        if last is None:
+            raise LogError("the log is missing")
+        self._check_head(last)
+        return last
+
+    def _has(self, entry: dict[str, Any]) -> bool:
+        found = self._db.execute("SELECT body FROM evidence WHERE id = ?", (entry["evidence"],))
+        row = found.fetchone()
+        return row is not None and hmac.compare_digest(
+            entry["evidence_digest"], self.digest(row[0])
+        )
+
     def entries(self) -> list[dict[str, Any]]:
         rows = self._db.execute("SELECT seq, entry FROM log ORDER BY seq")
         return [{"seq": seq, **json.loads(entry)} for seq, entry in rows]
@@ -202,7 +230,12 @@ class Session:
 class Records:
     def __init__(self, path: Path, key_path: Path | None = None) -> None:
         self._path = path
-        self._key = load_key(key_path or path.with_suffix(".key"))
+        key_path = key_path or path.with_suffix(".key")
+        new = not key_path.exists()
+        self._key = load_key(key_path)
+        if new:  # from now on, an empty log means that someone removed it
+            with self.open() as db:
+                db.log(time.time(), "created")
 
     @contextmanager
     def open(self) -> Generator[Session]:

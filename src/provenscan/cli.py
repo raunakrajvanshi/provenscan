@@ -10,12 +10,19 @@ from pathlib import Path
 from typing import Any, cast, get_args
 
 import yaml
+from pydantic import ValidationError
 
 from provenscan.consent.approvals import ApprovalKind
 from provenscan.consent.models import ConsentError
 from provenscan.consent.service import ConsentRecord, ConsentService
 from provenscan.consent.store import Store
 from provenscan.gateway import cli as gateway
+from provenscan.gateway.control import ControlError
+from provenscan.gateway.models import Blocked
+from provenscan.gateway.records import LogError
+from provenscan.sealed import SealError
+
+GATEWAY_ERRORS = (Blocked, ControlError, LogError, SealError)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -113,6 +120,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _consent(args) if args.module == "consent" else gateway.run(args)
-    except (ConsentError, sqlite3.Error, OSError) as error:
+    except (ConsentError, *GATEWAY_ERRORS, sqlite3.Error, OSError, ValidationError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -1,9 +1,14 @@
 import json
+import re
+import sqlite3
 from collections.abc import Generator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
+from provenscan.cli import main
+from provenscan.gateway.records import LogError, Records
 from provenscan.gateway.redaction import GONE, Redactor
 from tests.consent_samples import OWNER
 from tests.gateway_world import PASSWORD, TOKEN, Live
@@ -98,3 +103,81 @@ def test_secrets_are_found_in_many_forms(text: str, gone: str) -> None:
 def test_ordinary_replies_are_left_alone() -> None:
     text = '{"id": 7, "name": "Ann", "phone": "+1 555 010 9999", "n": "public-key"}'
     assert Redactor().secrets(text) == text
+
+
+def tamper(path: Path, *statements: str) -> None:
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("DROP TRIGGER log_no_update")
+        db.execute("DROP TRIGGER log_no_delete")
+        for statement in statements:
+            db.execute(statement)
+        db.commit()
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        ["UPDATE log SET entry = replace(entry, 'blocked', 'allowed')"],
+        ["UPDATE log SET entry = replace(entry, 'Olive', 'Other') WHERE seq = 2"],
+        ["DELETE FROM log WHERE seq = 3"],
+        ["DELETE FROM log WHERE seq = (SELECT max(seq) FROM log)"],
+        ["DELETE FROM log", "DELETE FROM head"],
+        ["DELETE FROM log WHERE seq > 1", "DELETE FROM head"],
+        ["DELETE FROM head"],
+        ["UPDATE evidence SET body = replace(body, '200', '403')"],
+        ["DELETE FROM evidence"],
+    ],
+)
+def test_missing_or_altered_entries_are_detected(
+    live: Live, tmp_path: Path, statements: list[str]
+) -> None:
+    live.ask("/a")
+    live.ask("/private")
+    with live.records.open() as db:
+        assert db.verify()[0] == len(db.entries()) == 5
+    tamper(tmp_path / "gateway.db", *statements)
+    with pytest.raises(LogError), live.records.open() as db:
+        db.verify()
+
+
+def test_a_log_cut_short_blocks_new_requests(live: Live, target: Site, tmp_path: Path) -> None:
+    live.ask("/a")
+    tamper(tmp_path / "gateway.db", "DELETE FROM log WHERE seq = (SELECT max(seq) FROM log)")
+    assert live.ask("/a").rule == "internal-error" and len(target.arrived) == 1
+
+
+def test_a_removed_database_is_noticed(tmp_path: Path) -> None:
+    Records(tmp_path / "g.db")
+    (tmp_path / "g.db").unlink()
+    with pytest.raises(LogError, match="missing"), Records(tmp_path / "g.db").open() as db:
+        db.verify()
+
+
+def test_the_command_line(live: Live, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def run(*words: str) -> tuple[int, str]:
+        stores = [
+            "--db",
+            str(tmp_path / "gateway.db"),
+            "--consent-db",
+            str(tmp_path / "consent.db"),
+        ]
+        code = main(["gateway", *stores, *words])
+        output = capsys.readouterr()
+        return code, output.out + output.err
+
+    held = live.ask("/a", "DELETE", body="\x1b[2Jhidden").hold_id or ""
+    assert f"{live.run}  running" in run("runs")[1]
+    assert run("stop", "--all", "--by", "Pat", "--reason", "test") == (0, f"stopped: {live.run}\n")
+    assert run("resume", live.run, "--by", OWNER, "--reason", "x")[0] == 1
+    assert run("stop", "R-none", "--by", "Pat", "--reason", "x")[0] == 1
+    assert run("start-run", live.consent_id, "--by", OWNER)[0] == 1  # not active by the real clock
+    code, output = run("start-run", live.consent_id, "--by", OWNER, "--total", "99999")
+    assert code == 1 and "total" in output
+    assert "stop" in run("log", "--run", live.run)[1] and "\x1b" not in run("log")[1]
+    code, output = run("verify")
+    assert code == 0 and re.match(r"the log is complete: \d+ entries", output)
+    tamper(
+        tmp_path / "gateway.db", "UPDATE holds SET since = since", "DELETE FROM log WHERE seq = 2"
+    )
+    assert run("verify") == (1, "error: the log was altered at entry 2\n")
+    assert held

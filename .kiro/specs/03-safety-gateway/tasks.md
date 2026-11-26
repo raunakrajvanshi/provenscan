@@ -26,10 +26,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Add the stop command and fail-closed behaviour
     - _Requirements: 4.1, 4.2_
 
-- [ ] 4. Add the audit log
+- [x] 4. Add the audit log
   - [x] 4.1 Record every decision with redaction
     - _Requirements: 5.1, 5.2_
-  - [ ] 4.2 Chain entries and add a verify command
+  - [x] 4.2 Chain entries and add a verify command
     - _Requirements: 5.3_
 
 - [ ] 5. Attack the gateway
