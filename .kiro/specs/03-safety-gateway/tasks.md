@@ -27,7 +27,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 4.1, 4.2_
 
 - [ ] 4. Add the audit log
-  - [ ] 4.1 Record every decision with redaction
+  - [x] 4.1 Record every decision with redaction
     - _Requirements: 5.1, 5.2_
   - [ ] 4.2 Chain entries and add a verify command
     - _Requirements: 5.3_
