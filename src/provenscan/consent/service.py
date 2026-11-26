@@ -113,6 +113,11 @@ class ConsentService:
         if not any(same_person(by, person) for person in people):
             raise ConsentError("only the owner or a security lead can do this")
 
+    def check_in_charge(self, consent_id: str, by: str) -> None:
+        """Refuse anyone but the owner and the security leads. The gateway's controls use this."""
+        with self._store.open() as history:
+            self._check_in_charge(history, self._load(history, consent_id), by)
+
     # Changes
 
     def set_policy(
