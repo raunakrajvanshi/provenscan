@@ -3,4 +3,5 @@
 !uv.lock
 !practice_app
 !tests
+!src
 **/__pycache__

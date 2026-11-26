@@ -15,6 +15,7 @@ from provenscan.consent.approvals import ApprovalKind
 from provenscan.consent.models import ConsentError
 from provenscan.consent.service import ConsentRecord, ConsentService
 from provenscan.consent.store import Store
+from provenscan.gateway import cli as gateway
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -54,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     action("show", "show a request", changes=False)
     action("check", "say whether testing is allowed now", changes=False)
     action("history", "list every change", changes=False)
+    gateway.add(modules)
     return parser
 
 
@@ -110,7 +112,7 @@ def _consent(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _consent(args)
+        return _consent(args) if args.module == "consent" else gateway.run(args)
     except (ConsentError, sqlite3.Error, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

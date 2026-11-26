@@ -1,0 +1,55 @@
+# ProvenScan's own containers. The tester can reach the gateway and the AI provider, nothing else.
+#
+#   agent-net    tester, gateway, egress     no route out
+#   target-net   gateway, test copy          created by the test copy, for example practice_app
+#   model-net    egress                      the only network with internet access
+name: provenscan
+
+x-locked-down: &locked-down
+  image: provenscan:dev
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+
+services:
+  # Placeholder until module 06 adds the real tester. It has no data volume and no passwords.
+  agent:
+    <<: *locked-down
+    networks: [agent-net]
+    environment:
+      HTTPS_PROXY: http://egress:8091
+      GATEWAY_URL: http://gateway-tester-side:8090
+    entrypoint: ["sleep", "infinity"]
+
+  gateway:
+    <<: *locked-down
+    networks:
+      agent-net: {aliases: [gateway-tester-side]}
+      target-net: {}
+    sysctls: {net.ipv4.ip_forward: 0}
+    command: ["gateway", "serve", "--listen", "gateway-tester-side"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://gateway-tester-side:8090/health')"]
+      interval: 1s
+      retries: 40
+
+  egress:
+    <<: *locked-down
+    networks:
+      agent-net: {aliases: [egress-tester-side]}
+      model-net: {}
+    sysctls: {net.ipv4.ip_forward: 0}
+    environment:
+      PROVENSCAN_MODEL_HOSTS: ${PROVENSCAN_MODEL_HOSTS:-api.anthropic.com}
+    command: ["gateway", "egress", "--listen", "egress-tester-side"]
+
+networks:
+  agent-net:
+    internal: true
+    driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}
+  model-net: {}
+  target-net:
+    external: true
+    name: ${TARGET_NETWORK:-practice-app_target-net}

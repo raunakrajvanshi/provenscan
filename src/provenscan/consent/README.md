@@ -32,7 +32,8 @@ There are also `show` and `edit`. An edit sends the request back to draft, and e
 ## For other modules
 ```python
 decision = ConsentService(Store(path)).check(consent_id)
-if not decision.allowed: ...   # decision.reason says why
+if not decision.allowed:
+    ...  # decision.reason says why
 ```
 `check` never raises. An unknown ID, an altered record or an unreadable file all mean no. `watch` calls back within a second of permission ending, for any reason.
 
