@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `examples/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `deploy/`, `examples/` and `tests/` exist.
 
 ```
 provenscan/
@@ -9,6 +9,7 @@ provenscan/
   practice_app/           01
   src/provenscan/
     cli.py                the `provenscan` command
+    sealed.py             seals that show altered records, used by 02 and 03
     consent/              02
     gateway/              03
     library/              04
@@ -22,6 +23,7 @@ provenscan/
     code_inspection/      13
     learning/             14
   library_data/catalogue/ 04  one file per test
+  deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
   data/                   consent records and their key, never in git
   tests/

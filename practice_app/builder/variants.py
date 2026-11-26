@@ -151,12 +151,23 @@ def build(
     key.write_text(json.dumps(answer_key(flaws), indent=2))
     passwords = {a.alias: [a.username, a.password] for a in seed.accounts(seed_value)}
     (private / "passwords.json").write_text(json.dumps(passwords, indent=2))
+    (private / "accounts.yaml").write_text(_gateway_accounts(seed_value))
     # Neutral pack name: "vulnerable" or "repaired" would give the answer away.
     pack = root / "tester_packs" / f"app-{_code(name)}"
     _write_tester_pack(pack, flaws)
     (private / "tester_pack.txt").write_text(pack.name)
     tag = _variant_image(name, private / "flaws.yaml") if image else ""
     return BuildResult(name, tag, key, pack)
+
+
+def _gateway_accounts(seed_value: int) -> str:
+    """The same accounts in the form that the safety gateway reads."""
+    accounts = {
+        a.alias: {"username": a.username, "password": a.password} for a in seed.accounts(seed_value)
+    }
+    return yaml.safe_dump(
+        {"sign_in": {"url": "http://app:8080/auth/login"}, "accounts": accounts}, sort_keys=False
+    )
 
 
 def _code(name: str) -> str:

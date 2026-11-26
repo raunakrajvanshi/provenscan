@@ -5,6 +5,11 @@
 #   model-net    egress                      the only network with internet access
 name: provenscan
 
+# Records and passwords go to the gateway and to people's controls, never to the tester.
+x-records: &records
+  PROVENSCAN_CONSENT_DB: /data/consent.db
+  PROVENSCAN_GATEWAY_DB: /data/gateway.db
+
 x-locked-down: &locked-down
   image: provenscan:dev
   cap_drop: [ALL]
@@ -29,11 +34,28 @@ services:
       agent-net: {aliases: [gateway-tester-side]}
       target-net: {}
     sysctls: {net.ipv4.ip_forward: 0}
-    command: ["gateway", "serve", "--listen", "gateway-tester-side"]
+    environment: *records
+    volumes:
+      - records:/data
+      - type: bind
+        source: ${ACCOUNTS_FILE:-../data/accounts.yaml}
+        target: /run/accounts.yaml
+        read_only: true
+        bind: {create_host_path: false}
+    command: ["gateway", "serve", "--listen", "gateway-tester-side", "--accounts", "/run/accounts.yaml"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://gateway-tester-side:8090/health')"]
       interval: 1s
       retries: 40
+
+  # For people: docker compose -f deploy/compose.yaml run --rm control gateway stop --all ...
+  # It isn't on the tester's network. It joins the target's only to look up addresses.
+  control:
+    <<: *locked-down
+    profiles: [tools]
+    networks: [target-net]
+    environment: *records
+    volumes: ["records:/data"]
 
   egress:
     <<: *locked-down
@@ -44,6 +66,9 @@ services:
     environment:
       PROVENSCAN_MODEL_HOSTS: ${PROVENSCAN_MODEL_HOSTS:-api.anthropic.com}
     command: ["gateway", "egress", "--listen", "egress-tester-side"]
+
+volumes:
+  records: {}
 
 networks:
   agent-net:

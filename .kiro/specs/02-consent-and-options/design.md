@@ -28,6 +28,7 @@ class ConsentService:
 |---|---|
 | `option` | `product_docs` or `product_docs_code` |
 | `targets` | Exact host, port and path prefix. No wildcards |
+| `off_limits` | Exact paths, so that the gateway can enforce them |
 | `areas` | Any of `rbac`, `sqli`, `jwt` |
 | `code_scope` | Repository and commit. Option 2 only |
 | `approvals` | Kind, person, time |
