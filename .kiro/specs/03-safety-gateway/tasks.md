@@ -2,10 +2,10 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Separate the networks
+- [x] 1. Separate the networks
   - [x] 1.1 Create the agent, target and model-egress networks
     - _Requirements: 1.5_
-  - [ ] 1.2 Prove from inside the agent container that direct access fails
+  - [x] 1.2 Prove from inside the agent container that direct access fails
     - _Requirements: 1.5_
 
 - [ ] 2. Build the rule engine
