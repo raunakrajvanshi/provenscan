@@ -11,7 +11,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 2. Build the rule engine
   - [x] 2.1 Add consent and exact scope checks
     - _Requirements: 1.1, 1.2_
-  - [ ] 2.2 Pin resolved addresses and re-check redirects
+  - [x] 2.2 Pin resolved addresses and re-check redirects
     - _Requirements: 1.3, 1.4_
   - [ ] 2.3 Add rate, size, time and delay-test limits
     - _Requirements: 2.1, 2.3_
