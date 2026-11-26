@@ -68,3 +68,26 @@ def test_requests_waiting_for_a_person_are_limited(world: World) -> None:
         ask(world, run, str(number))
     with pytest.raises(Blocked, match="already waiting"):
         ask(world, run, "one more")
+
+
+def test_no_answer_in_fifteen_minutes_means_no(world: World) -> None:
+    run = world.control.start_run(world.consent_id, OWNER).id
+    hold = ask(world, run)
+    world.wait(15 * 60 - 1)
+    assert [h.id for h in world.control.waiting()] == [hold]
+    world.wait(1)
+    assert world.control.waiting() == []
+    with pytest.raises(ControlError, match="already timed out"):
+        world.control.decide(hold, OWNER, approve=True)
+    with pytest.raises(Blocked, match="in time"):
+        ask(world, run)
+    with world.records.open() as db:
+        assert [e["hold"] for e in db.entries() if e["event"] == "timeout"] == [hold]
+
+
+def test_an_unused_approval_also_ends(world: World) -> None:
+    run = world.control.start_run(world.consent_id, OWNER).id
+    world.control.decide(ask(world, run), OWNER, approve=True)
+    world.wait(15 * 60)
+    with pytest.raises(Blocked, match="in time"):
+        ask(world, run)

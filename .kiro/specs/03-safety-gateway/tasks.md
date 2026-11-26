@@ -21,7 +21,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 3. Add human control
   - [x] 3.1 Hold risky requests and accept single-use approvals
     - _Requirements: 3.1, 3.3_
-  - [ ] 3.2 Reject on timeout
+  - [x] 3.2 Reject on timeout
     - _Requirements: 3.2_
   - [ ] 3.3 Add the stop command and fail-closed behaviour
     - _Requirements: 4.1, 4.2_
