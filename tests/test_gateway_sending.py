@@ -84,6 +84,7 @@ def test_a_redirect_becomes_a_new_request() -> None:
     assert hop(307, "x") == ("POST", "http://app:8080/a/x", True)
     assert hop(303, "http://app:8081/") == ("GET", "http://app:8081/", False)
     assert hop(302, "//other/x", "HEAD") == ("HEAD", "http://other/x", False)
+    assert hop(302, "http://[::1/x") == ("GET", "http://[::1/x", False)
     assert hop(200, "/x") is None
 
 

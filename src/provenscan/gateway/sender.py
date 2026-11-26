@@ -33,28 +33,33 @@ def send(
     default = {"http": 80, "https": 443}[address.scheme]
     host = address.host if address.port == default else f"{address.host}:{address.port}"
     start = time.monotonic()
+    wait = limits.timeout_seconds
+    request = httpx.Request(
+        method,
+        httpx.URL(scheme=address.scheme, host=ip, port=address.port),
+        headers={"User-Agent": "ProvenScan", **headers, "Host": host,
+                 "Accept-Encoding": "identity"},
+        content=body,
+        extensions={
+            "target": address.sent.encode(), "sni_hostname": address.host,
+            "timeout": {"connect": wait, "read": wait, "write": wait, "pool": wait},
+        },
+    )  # fmt: skip
     try:
-        # trust_env=False: a proxy setting must not change where this goes.
-        with (
-            httpx.Client(trust_env=False, timeout=limits.timeout_seconds) as client,
-            client.stream(
-                method,
-                httpx.URL(scheme=address.scheme, host=ip, port=address.port),
-                headers={"User-Agent": "ProvenScan", **headers, "Host": host,
-                         "Accept-Encoding": "identity"},
-                content=body,
-                extensions={"target": address.sent.encode(), "sni_hostname": address.host},
-            ) as response,
-        ):  # fmt: skip
+        # The plain transport has no redirect, cookie or proxy handling that a target could abuse.
+        with httpx.HTTPTransport(verify=address.scheme == "https", trust_env=False) as transport:
+            response = transport.handle_request(request)
+            assert isinstance(response.stream, httpx.SyncByteStream)
             data, truncated = b"", False
-            for chunk in response.iter_raw(65536):
+            for chunk in response.stream:
                 data += chunk
                 if len(data) > limits.response_bytes:
                     data, truncated = data[: limits.response_bytes], True
                     break
-                if time.monotonic() - start > limits.timeout_seconds:
+                if time.monotonic() - start > wait:
                     truncated = True
                     break
+            response.close()
             seconds = time.monotonic() - start
             return Reply(response.status_code, seconds, dict(response.headers), data, truncated)
     except httpx.TimeoutException:
@@ -76,7 +81,10 @@ def redirect(address: Address, method: str, reply: Reply) -> NextHop | None:
     location = reply.headers.get("location")
     if reply.status not in (301, 302, 303, 307, 308) or location is None:
         return None
-    url = urljoin(f"{address.origin}{address.sent}", location)
+    try:
+        url = urljoin(f"{address.origin}{address.sent}", location)
+    except ValueError:
+        url = location  # too odd to read, so the scope rule will refuse it
     if reply.status in (301, 302, 303) and method not in ("GET", "HEAD"):
         method = "GET"
     # An odd address may fool this comparison, but it's then refused by the scope rule.

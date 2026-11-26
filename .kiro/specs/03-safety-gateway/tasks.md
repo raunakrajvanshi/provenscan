@@ -32,8 +32,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 4.2 Chain entries and add a verify command
     - _Requirements: 5.3_
 
-- [ ] 5. Attack the gateway
-  - [ ] 5.1 Write the bypass suite and fix every escape
+- [x] 5. Attack the gateway
+  - [x] 5.1 Write the bypass suite and fix every escape
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
   - [ ]* 5.2 Add property tests with generated URLs
     - _Requirements: 1.1, 1.2_
