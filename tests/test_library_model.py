@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 
 from provenscan.cli import main
+from provenscan.library.embedding import LocalEmbedder
+from provenscan.library.measure import TARGET, best_threshold, counts, groups, run_questions
+from tests.library_world import DATA
 
 pytestmark = pytest.mark.search_model
 
@@ -33,3 +36,11 @@ def test_build_add_and_search_without_the_network(
     assert "documents deleted for clinic: 1" in capsys.readouterr().out
     assert main([*db, *question, "--kind", "project"]) == 1
     assert b"twenty minutes" not in (tmp_path / "library.db").read_bytes()
+
+
+def test_search_finds_a_right_passage_often_enough() -> None:
+    made = groups(run_questions(DATA, LocalEmbedder()))
+    for group in made:
+        hits, answered, _, _ = counts(group.test, group.least)
+        assert hits / answered >= TARGET, group.name
+        assert group.least == best_threshold(group.tuning), group.name

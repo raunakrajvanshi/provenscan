@@ -34,6 +34,6 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 4.2 Implement and test full deletion
     - _Requirements: 4.3_
 
-- [ ] 5. Measure retrieval
-  - [ ] 5.1 Write the labelled questions and report recall at 5
+- [x] 5. Measure retrieval
+  - [x] 5.1 Write the labelled questions and report recall at 5
     - _Requirements: 3.2_

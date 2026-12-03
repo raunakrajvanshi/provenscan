@@ -113,3 +113,11 @@ def test_shared_text_cant_be_deleted_as_a_project(world: World, project: str) ->
     with pytest.raises(LibraryError, match="needs a project"):
         world.store.forget(project)
     assert world.library.search("signature", project_id="north")
+
+
+def test_deleting_gives_the_space_back(world: World) -> None:
+    before = world.path.stat().st_size
+    world.store.add([document("long", "\n\n".join(["signature " * 150] * 40), "north")])
+    assert world.path.stat().st_size > before + 40_000
+    world.store.forget("north")
+    assert world.path.stat().st_size <= before
