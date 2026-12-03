@@ -1,0 +1,32 @@
+id: SQLI-07
+title: "Save text that causes trouble later"
+area: sqli
+description: >-
+  The app stores a user's text safely but later puts it into another command without
+  protection. The flaw shows on a different page from the one where the text was entered. Also
+  called second-order SQL injection.
+applies_when: >-
+  Text that a user saves, such as a name or label, is used later in a search, count or report.
+safe_steps:
+  - >-
+    Find a field that may be changed on a test account, and a later page that uses it.
+  - >-
+    Save an ordinary unique marker, open the later page and note the result.
+  - >-
+    Wait for a person's approval, then save harmless text that contains an always-true
+    condition.
+  - >-
+    Open the later page. Repeat with an always-false condition.
+  - >-
+    Put the original value back.
+proof: >-
+  The later page changes with the saved condition: one result for true and another for false.
+control: >-
+  The ordinary marker behaves normally on the later page, and both conditions are stored
+  exactly as they were written.
+fix: >-
+  Use parameterised queries everywhere, including for values that come from your own database.
+  Stored text isn't safe text.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

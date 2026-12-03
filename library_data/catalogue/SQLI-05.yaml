@@ -1,0 +1,31 @@
+id: SQLI-05
+title: "Sign in without a valid password"
+area: sqli
+description: >-
+  The sign-in form puts the username or password straight into a database command. A specially
+  written username makes the password check disappear. Also called login bypass.
+applies_when: >-
+  The app has a sign-in form or route that checks a username and password in a SQL database.
+safe_steps:
+  - >-
+    Choose one named test account that belongs to this run.
+  - >-
+    Try to sign in to it with a wrong password, and confirm that it's refused.
+  - >-
+    Wait for a person's approval, because this creates a session.
+  - >-
+    Send the test account's username, followed by text that ends the command early, with a
+    wrong password.
+  - >-
+    Check whose session it is, then sign out. Never use a condition that could match any
+    other account.
+proof: >-
+  The app signs in as the named test account although the password was wrong.
+control: >-
+  The same wrong password without the added text is refused, and the right password works.
+fix: >-
+  Use parameterised queries for sign-in. Fetch the user by name, then compare the password's
+  hash in the app's own code.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

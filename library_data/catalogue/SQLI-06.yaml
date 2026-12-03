@@ -1,0 +1,32 @@
+id: SQLI-06
+title: "Hide a command in sort, filter or ID fields"
+area: sqli
+description: >-
+  Developers protect the search box but forget the other fields. Sort order, column names,
+  page numbers and IDs often go straight into the command, and parameters can't be used for
+  column names.
+applies_when: >-
+  A request has a sort, order, filter, page, limit or number field that shapes a database
+  query.
+safe_steps:
+  - >-
+    List every field in the request, not only the search text.
+  - >-
+    For a sort field, send two harmless expressions that would give a different order if the
+    database runs them.
+  - >-
+    For a number or ID, send a small sum that equals a known value, such as 3-1 in place of
+    2.
+  - >-
+    Confirm with the yes-or-no or pause method, within the same limits as those tests.
+proof: >-
+  The reply changes in the way that only a database running the expression would cause, each
+  time it's repeated.
+control: >-
+  An ordinary value works, and an invalid one that isn't an expression is refused or ignored.
+fix: >-
+  Choose sort columns and directions from a fixed list in code. Convert numbers and IDs to
+  numbers before use, and use parameters for all other values.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

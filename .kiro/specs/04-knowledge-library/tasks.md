@@ -7,7 +7,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.2, 1.3_
   - [x] 1.2 Write RBAC-01 to RBAC-08
     - _Requirements: 1.1, 1.2_
-  - [ ] 1.3 Write SQLI-01 to SQLI-07
+  - [x] 1.3 Write SQLI-01 to SQLI-07
     - _Requirements: 1.1, 1.2_
   - [ ] 1.4 Write JWT-01 to JWT-05
     - _Requirements: 1.1, 2.1, 2.3_

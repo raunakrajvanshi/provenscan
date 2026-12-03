@@ -1,0 +1,31 @@
+id: SQLI-01
+title: "Make the database reveal itself in an error"
+area: sqli
+description: >-
+  Text typed by a user becomes part of a database command. A stray quote breaks the command,
+  and the app shows the database's error. Also called error-based SQL injection.
+applies_when: >-
+  A value from the user, such as a search or a code, reaches a database query, and errors
+  change the reply.
+safe_steps:
+  - >-
+    Send a normal value and note the reply.
+  - >-
+    Send the same value with one quote mark added, so that the command would be broken.
+  - >-
+    Send it with the quote doubled, which is the correct way to write a quote inside a
+    value.
+  - >-
+    Repeat each once. Don't ask the error to show table names, versions or data.
+proof: >-
+  The broken version causes a database error, and the correctly written version doesn't. This
+  happens each time.
+control: >-
+  The normal value and the doubled quote both give ordinary replies. An error message alone
+  isn't proof, because other faults cause errors too.
+fix: >-
+  Use parameterised queries (prepared statements), so that values are never read as commands.
+  Show users a general error and keep the details in the server's log.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

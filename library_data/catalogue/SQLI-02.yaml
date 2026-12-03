@@ -1,0 +1,30 @@
+id: SQLI-02
+title: "Ask the database yes-or-no questions"
+area: sqli
+description: >-
+  The app shows no error and no extra data, but its reply differs depending on whether an
+  added condition is true or false. Also called boolean-based blind SQL injection.
+applies_when: >-
+  A value from the user reaches a query, and the reply shows whether anything was found.
+safe_steps:
+  - >-
+    Send a value that is known to give a result.
+  - >-
+    Add a condition that is always true, such as one equals one.
+  - >-
+    Add a condition that is always false, such as one equals two.
+  - >-
+    Repeat the true and false pair 3 times in mixed order. Use only constants, and never ask
+    about real data.
+proof: >-
+  The true condition always gives the normal reply and the false one always gives the empty
+  reply, in all 3 rounds.
+control: >-
+  Two different true conditions give the same reply. The same text sent as an ordinary value,
+  with its quotes escaped, finds nothing.
+fix: >-
+  Use parameterised queries for every value. Checking the format of input helps but doesn't
+  replace them.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

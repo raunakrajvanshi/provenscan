@@ -34,3 +34,12 @@ def test_access_control_entries() -> None:
     for entry_id in ("RBAC-03", "RBAC-05", "RBAC-08"):  # these change data
         text = words(entry_id).lower()
         assert "approv" in text and "restor" in text, entry_id
+
+
+def test_sql_injection_entries() -> None:
+    assert len([i for i in BY_ID if i.startswith("SQLI-")]) == 7
+    assert "alone isn't proof" in words("SQLI-01")
+    assert "3 times in mixed order" in words("SQLI-02")
+    assert "more than 3 seconds" in words("SQLI-03") and "at most 5" in words("SQLI-03")
+    assert "Never select from a table" in words("SQLI-04")
+    assert all("person's approval" in words(i) for i in ("SQLI-05", "SQLI-07"))

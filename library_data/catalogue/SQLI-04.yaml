@@ -1,0 +1,29 @@
+id: SQLI-04
+title: "Add a harmless marker to the results"
+area: sqli
+description: >-
+  An added command joins an extra row to the results, so whatever the attacker chooses appears
+  on the page. Also called UNION-based SQL injection.
+applies_when: >-
+  A value from the user reaches a query whose rows are shown in the reply, such as a search or
+  list.
+safe_steps:
+  - >-
+    Send a search that finds nothing, and note the empty reply.
+  - >-
+    Work out how many columns the query returns, using only empty (NULL) or constant values.
+  - >-
+    Add one row that contains a random marker made for this test.
+  - >-
+    Return only that constant. Never select from a table, and never read users, versions or
+    files.
+proof: >-
+  The random marker appears as a row in the results.
+control: >-
+  The same marker sent as an ordinary search finds nothing, so the app isn't just repeating
+  the input.
+fix: >-
+  Use parameterised queries. Give the app's database account only the access it needs.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1

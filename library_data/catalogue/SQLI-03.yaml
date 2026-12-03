@@ -1,0 +1,30 @@
+id: SQLI-03
+title: "Ask the database to pause briefly"
+area: sqli
+description: >-
+  The reply never changes, but an added command makes the database wait, so the answer arrives
+  later. Also called time-based blind SQL injection.
+applies_when: >-
+  A value from the user reaches a query, but true and false conditions give the same reply.
+safe_steps:
+  - >-
+    Measure several normal requests to learn the usual response time.
+  - >-
+    Send the pause command with a delay of zero.
+  - >-
+    Send it with two different short delays, such as 1 and 2 seconds.
+  - >-
+    Never ask for more than 3 seconds, and send at most 5 delay tests per endpoint. Stop if
+    the app slows down for other requests.
+proof: >-
+  The extra time follows the delay that was asked for: none at zero, and longer for the longer
+  delay.
+control: >-
+  The zero-delay version is as fast as a normal request, so the command itself isn't what is
+  slow. If normal times vary too much, the result is inconclusive.
+fix: >-
+  Use parameterised queries. A time limit on database commands reduces the harm but doesn't
+  remove the flaw.
+severity: critical
+sources: [cwe-89, wstg-sql-injection, cheatsheet-sql-injection]
+version: 1
