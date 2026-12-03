@@ -11,7 +11,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.1, 1.2_
   - [x] 1.4 Write JWT-01 to JWT-05
     - _Requirements: 1.1, 2.1, 2.3_
-  - [ ] 1.5 Write JWT-06 to JWT-08
+  - [x] 1.5 Write JWT-06 to JWT-08
     - _Requirements: 1.1, 2.2_
   - [ ] 1.6 Have a security reviewer approve all 23 entries
     - _Requirements: 1.3_

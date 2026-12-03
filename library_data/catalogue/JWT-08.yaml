@@ -1,0 +1,30 @@
+id: JWT-08
+title: "Use a token meant for another app"
+area: jwt
+description: >-
+  A token was issued by another system or for another app, but this app accepts it because it
+  doesn't check who issued it (iss) or who it's for (aud).
+applies_when: >-
+  The organisation issues tokens for more than one app or purpose, and a test account can get
+  one that is meant for another.
+safe_steps:
+  - >-
+    Read the iss and aud values of a normal token.
+  - >-
+    Get a genuine token for the same test account that has a different issuer or audience,
+    such as one for a partner app.
+  - >-
+    Send it to one read-only route of this app.
+  - >-
+    Don't edit the values by hand, because that breaks the signature and tests something
+    else.
+proof: >-
+  This app accepts a genuine token whose issuer or audience names a different system.
+control: >-
+  A normal token works on the same route, and one with a random signature is rejected.
+fix: >-
+  Check iss and aud against fixed expected values on every request. Use different keys or
+  token types for different purposes.
+severity: high
+sources: [rfc-8725, cwe-345, wstg-jwt, cheatsheet-jwt]
+version: 1

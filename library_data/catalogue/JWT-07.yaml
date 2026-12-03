@@ -1,0 +1,29 @@
+id: JWT-07
+title: "Use a token after signing out"
+area: jwt
+description: >-
+  Signing out removes the token from the browser, but the server still accepts it. Anyone who
+  copied it stays signed in. Also called missing revocation.
+applies_when: >-
+  The app has a sign-out feature, and requests are signed in with a token.
+safe_steps:
+  - >-
+    Sign in with a test account and confirm that the token works on a read-only route.
+  - >-
+    Sign out using the app's own sign-out request.
+  - >-
+    Send the old token to the same route again.
+  - >-
+    Check the project documents. If they say that sign-out doesn't cancel tokens, report a
+    design risk for the reviewer to rate.
+proof: >-
+  The old token still opens the route after sign-out succeeded.
+control: >-
+  The token worked before sign-out, the sign-out request itself succeeded, and a random
+  signature is rejected.
+fix: >-
+  Keep a list of cancelled token IDs (jti) until they expire, or use short-lived tokens with
+  refresh tokens that the server can cancel.
+severity: medium
+sources: [cwe-1464, wstg-logout, cheatsheet-jwt]
+version: 1

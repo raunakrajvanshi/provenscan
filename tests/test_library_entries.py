@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from provenscan.library.catalogue import read_entries
+from provenscan.library.catalogue import ENTRY_IDS, read_entries
 
 DATA = Path(__file__).parent.parent / "library_data"
 SOURCES = {source["id"] for source in yaml.safe_load((DATA / "sources.yaml").read_text())}
@@ -54,3 +54,13 @@ def test_forged_token_entries() -> None:
     assert "offline" in words("JWT-04")
     assert all(name in words("JWT-05") for name in ("kid", "jwk", "jku", "x5u"))
     assert "Never use an address on the internet" in words("JWT-05")
+
+
+def test_token_lifetime_entries() -> None:
+    assert "after its end time" in words("JWT-06")
+    assert "after sign-out" in words("JWT-07") and "design risk" in words("JWT-07")
+    assert "iss" in words("JWT-08") and "aud" in words("JWT-08")
+
+
+def test_every_test_has_an_entry() -> None:
+    assert tuple(sorted(BY_ID)) == tuple(sorted(ENTRY_IDS)) and len(BY_ID) == 23

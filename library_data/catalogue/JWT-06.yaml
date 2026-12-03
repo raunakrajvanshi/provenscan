@@ -1,0 +1,30 @@
+id: JWT-06
+title: "Use a token after it expires"
+area: jwt
+description: >-
+  A token has an end time in its exp value, but the app doesn't check it, so a stolen token
+  works for ever.
+applies_when: >-
+  Tokens have an exp value, and a token can expire during the run.
+safe_steps:
+  - >-
+    Get the token with the shortest life that the app offers, and confirm that it works.
+  - >-
+    Wait until exp has passed, plus the clock difference the documents allow. Use one minute
+    if they don't say.
+  - >-
+    Send the same unchanged token to the same read-only route.
+  - >-
+    If no token expires during the run, mark the test as not completed. Don't edit exp,
+    because that breaks the signature.
+proof: >-
+  The app still accepts the unchanged token after its end time and the allowed clock
+  difference.
+control: >-
+  The same token worked before it expired, and a random signature is rejected.
+fix: >-
+  Check exp on every request, and refuse tokens that don't have one. Keep access tokens
+  short-lived.
+severity: medium
+sources: [cwe-672, wstg-jwt, wstg-session-timeout, cheatsheet-jwt]
+version: 1
