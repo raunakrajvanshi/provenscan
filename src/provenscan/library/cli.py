@@ -46,6 +46,8 @@ def add(modules: Any) -> None:  # noqa: ANN401
     searching.add_argument("--project", required=True)
     kinds = ("catalogue", "guide", "project", "finding")
     searching.add_argument("--kind", action="append", choices=kinds, help="default: every kind")
+    measuring = actions.add_parser("measure", help="measure search with the labelled questions")
+    measuring.add_argument("--report", type=Path, help="write the full result to this file")
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -122,6 +124,24 @@ def _search(args: argparse.Namespace) -> int:
     return 0 if found else 1
 
 
+def _measure(args: argparse.Namespace) -> int:
+    from provenscan.library import measure
+    from provenscan.library.embedding import LocalEmbedder
+
+    embedder = LocalEmbedder()
+    results = measure.run_questions(args.data, embedder)
+    good = True
+    for group in measure.groups(results):
+        hits, answered, empty, none = measure.counts(group.test, group.least)
+        good = good and hits / answered >= measure.TARGET
+        print(f"{group.name}: threshold {group.least}, best {measure.best_threshold(group.tuning)}")
+        print(f"  test questions: right passage in the top 5 for {hits} of {answered}")
+        print(f"  test questions: no result for {empty} of {none} questions without an answer")
+    if args.report:
+        args.report.write_text(measure.report(results, embedder))
+    return 0 if good else 1
+
+
 def run(args: argparse.Namespace) -> int:
     commands = {
         "check": _check,
@@ -131,5 +151,6 @@ def run(args: argparse.Namespace) -> int:
         "build": _build,
         "add": _add,
         "search": _search,
+        "measure": _measure,
     }
     return commands[args.action](args)

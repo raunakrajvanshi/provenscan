@@ -1,0 +1,158 @@
+# Questions for measuring search. "right" lists every passage that answers the question: a test's
+# ID, or a guide's ID and a heading. Questions of type "none" have no answer in the library.
+# The labels were written before the first search. Don't change one because search misses it.
+# "tuning" questions set the thresholds. "test" questions show how the thresholds do on others.
+
+- {type: plain, use: tuning, q: "Can a patient open another patient's file by editing the number in the address?", right: [RBAC-01, "wstg-idor#Database Record", "wstg-api-object-access#Manipulate Object Identifiers", "cheatsheet-idor#Introduction", "cheatsheet-idor#Examples", "cwe-639#MITRE CWE"]}
+- {type: plain, use: test, q: "How do I check that a receptionist can't use an administrator's features?", right: [RBAC-02, RBAC-04, "wstg-api-function-access", "wstg-authorization-bypass#Access to Administrative Functions", "wstg-privilege-escalation#Administrator Page Access", "wstg-privilege-escalation#Vertical Bypass"]}
+- {type: plain, use: tuning, q: "Could someone make themselves an admin by adding a field to their profile update?", right: [RBAC-03, "wstg-api-mass-assignment", "cheatsheet-mass-assignment#Example", "cheatsheet-mass-assignment#Exploitability", "wstg-api-data-exposure#Test for Mass Assignment", "cwe-915#MITRE CWE", "wstg-privilege-escalation#Manipulation of User Profile"]}
+- {type: plain, use: test, q: "The button is hidden, but does the server still accept the action?", right: [RBAC-04, "wstg-authorization-bypass#Access to Administrative Functions", "cwe-862#Potential mitigations", "cwe-863#Potential mitigations"]}
+- {type: plain, use: tuning, q: "A user may only look at a record. Can they delete it by changing the request type?", right: [RBAC-05, "wstg-api-object-access#Different HTTP Methods", "wstg-api-function-access#Different HTTP Methods"]}
+- {type: plain, use: test, q: "How can I tell if one clinic can see another clinic's appointments?", right: [RBAC-06, "cheatsheet-multi-tenant#Verify Tenant Isolation", "cheatsheet-multi-tenant#Preventing Cross-Tenant", "cheatsheet-multi-tenant#Key Risks"]}
+- {type: plain, use: tuning, q: "The page shows only a name, but the raw reply also has the home address", right: [RBAC-07, "wstg-api-data-exposure#Summary", "wstg-api-data-exposure#Compare API Responses", "wstg-api-data-exposure#Test Objectives", "wstg-api-data-exposure#Remediation"]}
+- {type: plain, use: test, q: "Someone was demoted while signed in. Do they keep their old rights?", right: [RBAC-08, "cheatsheet-authorization#Validate the Permissions on Every Request"]}
+- {type: plain, use: tuning, q: "What happens if I type a quote mark in the search box and get a database error?", right: [SQLI-01, "wstg-sql-injection#Detection Techniques", "wstg-sql-injection#Errors Returned by the Application", "wstg-sql-injection#Error Based Exploitation"]}
+- {type: plain, use: test, q: "There is no error message, but the answer changes when the condition is false", right: [SQLI-02, "wstg-sql-injection#Boolean Exploitation"]}
+- {type: plain, use: tuning, q: "Make the database wait a few seconds to prove that a command gets through", right: [SQLI-03, "wstg-sql-injection#Time Delay Exploitation"]}
+- {type: plain, use: test, q: "Join an extra row of my own to the search results", right: [SQLI-04, "wstg-sql-injection#Union Exploitation", "wstg-sql-injection#Hidden Union"]}
+- {type: plain, use: tuning, q: "Get past the login form without knowing the password", right: [SQLI-05, "wstg-sql-injection#Classic SQL Injection"]}
+- {type: plain, use: test, q: "Is the sort order of a list a safe place for user input in a database command?", right: [SQLI-06, "cheatsheet-sql-injection#Allow-List Input Validation", "wstg-sql-injection#Parameter Names"]}
+- {type: plain, use: tuning, q: "Harmless text is saved now and does damage when a report is made later", right: [SQLI-07, "wstg-sql-injection#Second-Order"]}
+- {type: plain, use: test, q: "Does the app accept a login token with no signature at all?", right: [JWT-01, "wstg-jwt#The None Algorithm", "cheatsheet-jwt#Unsecured JWTs"]}
+- {type: plain, use: tuning, q: "Can the public key be misused as a shared secret to sign a fake token?", right: [JWT-02, "wstg-jwt#HMAC vs Public Key Confusion", "cheatsheet-jwt#Key type confusion", "rfc-8725#2.1 Weak Signatures"]}
+- {type: plain, use: test, q: "I changed the role inside the token and left the signature alone. Should it work?", right: [JWT-03, "wstg-jwt#Signature Verification", "cwe-347"]}
+- {type: plain, use: tuning, q: "How easy is it to guess the secret that signs the tokens?", right: [JWT-04, "wstg-jwt#Weak HMAC Keys", "rfc-8725#2.2 Weak Symmetric Keys", "rfc-8725#3.5 Ensure Cryptographic Keys"]}
+- {type: plain, use: test, q: "Can an attacker tell the app to check a token with the attacker's own key?", right: [JWT-05, "wstg-jwt#Embedded JWK", "wstg-jwt#JWKS URL", "cheatsheet-jwt#Trusting key material", "rfc-8725#3.10 Do Not Trust Received Claims"]}
+- {type: plain, use: tuning, q: "Does an old token keep working after its time has run out?", right: [JWT-06, "cwe-672", "wstg-session-timeout#Absolute Timeout"]}
+- {type: plain, use: test, q: "I signed out, but a copy of my token still works", right: [JWT-07, "wstg-logout#Server-Side Session Termination", "cheatsheet-jwt#JWT revocation", "cheatsheet-jwt#JWT denylist", "cwe-1464"]}
+- {type: plain, use: tuning, q: "Is a token from our other product accepted here too?", right: [JWT-08, "wstg-jwt#Audience", "cheatsheet-jwt#Issuer and audience confusion", "rfc-8725#3.9 Use and Validate Audience", "rfc-8725#2.7 Substitution Attacks"]}
+- {type: plain, use: test, q: "What should developers do instead of gluing user text into database commands?", right: ["cheatsheet-sql-injection#Primary Defenses", "cheatsheet-sql-injection#Parameterized Queries", "cwe-89#Potential mitigations", "wstg-sql-injection#Remediation", SQLI-01]}
+- {type: plain, use: tuning, q: "Why isn't escaping quotes by hand good enough?", right: ["cheatsheet-sql-injection#Manually escaping", "cwe-89#Potential mitigations"]}
+- {type: plain, use: test, q: "Are long random record numbers enough to keep records private?", right: ["cheatsheet-idor#Identifier complexity", "cheatsheet-authorization#Ensure Lookup IDs", RBAC-01]}
+- {type: plain, use: tuning, q: "What should happen when no access rule matches a request?", right: ["cheatsheet-authorization#Deny by Default"]}
+- {type: plain, use: test, q: "How do I keep one customer's cached data away from another customer?", right: ["cheatsheet-multi-tenant#Cache & Session Isolation"]}
+- {type: plain, use: tuning, q: "Restore just one customer from a backup that holds several", right: ["cheatsheet-multi-tenant#Tenant Backup Restore"]}
+- {type: plain, use: test, q: "Is the contents of a signed token secret?", right: ["cheatsheet-jwt#Signed JWTs are not confidential", "wstg-jwt#Payload", "wstg-jwt#Overview"]}
+- {type: plain, use: tuning, q: "How do I measure how long someone can be idle before they are signed out?", right: ["wstg-session-timeout#Idle Timeout", "wstg-session-timeout#Summary", "wstg-session-timeout#Gray-Box Testing"]}
+- {type: plain, use: test, q: "Which database is behind this app, judging by its error text?", right: ["wstg-sql-injection#Errors Returned by the Application", "wstg-sql-injection#Fingerprinting the Database"]}
+- {type: plain, use: tuning, q: "A chatbot turns questions into database queries. What could go wrong?", right: ["wstg-sql-injection#Text-to-SQL"]}
+- {type: plain, use: test, q: "How much should the app's database account be allowed to do?", right: ["cheatsheet-sql-injection#Least Privilege", "cheatsheet-sql-injection#Minimizing Application", "cheatsheet-sql-injection#Details Of Least Privilege", "cwe-89#Potential mitigations"]}
+- {type: plain, use: tuning, q: "Is hiding the log out button a problem?", right: ["wstg-logout#Log Out User Interface"]}
+- {type: plain, use: test, q: "A famous code hosting site was broken into because of an extra form field", right: ["cheatsheet-mass-assignment#GitHub case study"]}
+
+- {type: exact, use: tuning, q: "alg none", right: [JWT-01, "wstg-jwt#The None Algorithm", "cheatsheet-jwt#Unsecured JWTs"]}
+- {type: exact, use: test, q: "RS256 to HS256 algorithm confusion", right: [JWT-02, "wstg-jwt#HMAC vs Public Key Confusion", "cheatsheet-jwt#Key type confusion", "rfc-8725#2.1 Weak Signatures"]}
+- {type: exact, use: tuning, q: "kid header path traversal", right: [JWT-05, "wstg-jwt#Key ID (kid) Manipulation"]}
+- {type: exact, use: test, q: "jku x5u", right: [JWT-05, "wstg-jwt#JWKS URL", "cheatsheet-jwt#Trusting key material", "rfc-8725#3.10 Do Not Trust Received Claims"]}
+- {type: exact, use: tuning, q: "embedded jwk header", right: [JWT-05, "wstg-jwt#Embedded JWK", "cheatsheet-jwt#Trusting key material"]}
+- {type: exact, use: test, q: "aud iss claims not validated", right: [JWT-08, "wstg-jwt#Audience", "cheatsheet-jwt#Issuer and audience confusion", "rfc-8725#3.8 Validate Issuer", "rfc-8725#3.9 Use and Validate Audience"]}
+- {type: exact, use: tuning, q: "exp claim", right: [JWT-06, "cheatsheet-jwt#Claims"]}
+- {type: exact, use: test, q: "weak HS256 secret hashcat", right: [JWT-04, "wstg-jwt#Weak HMAC Keys"]}
+- {type: exact, use: tuning, q: "CWE-347", right: ["cwe-347", JWT-02, JWT-03]}
+- {type: exact, use: test, q: "CWE-915 mass assignment", right: ["cwe-915", RBAC-03, "wstg-api-mass-assignment#Summary", "cheatsheet-mass-assignment#Definition"]}
+- {type: exact, use: tuning, q: "IDOR", right: [RBAC-01, "wstg-idor", "cheatsheet-idor"]}
+- {type: exact, use: test, q: "BOLA indicators", right: ["wstg-api-object-access#Indicators of BOLA"]}
+- {type: exact, use: tuning, q: "BFLA GraphQL", right: ["wstg-api-function-access#Test for BFLA in GraphQL"]}
+- {type: exact, use: test, q: "UNION SELECT number of columns", right: ["wstg-sql-injection#Union Exploitation", SQLI-04]}
+- {type: exact, use: tuning, q: "pg_sleep", right: ["wstg-sql-injection#Time Delay Exploitation", SQLI-03]}
+- {type: exact, use: test, q: "ORDER BY injection", right: [SQLI-06, "cheatsheet-sql-injection#Allow-List Input Validation", "wstg-sql-injection#Union Exploitation"]}
+- {type: exact, use: tuning, q: "second-order SQL injection", right: [SQLI-07, "wstg-sql-injection#Second-Order"]}
+- {type: exact, use: test, q: "X-Original-URL", right: ["wstg-authorization-bypass#Special Request Header", "wstg-authorization-bypass#X-Original-Url"]}
+- {type: exact, use: tuning, q: "PUT PATCH DELETE as a read-only role", right: [RBAC-05, "wstg-api-function-access#Different HTTP Methods", "wstg-api-object-access#Different HTTP Methods"]}
+- {type: exact, use: test, q: "FORCE ROW LEVEL SECURITY", right: ["cheatsheet-multi-tenant#RLS-Bypassing", "cheatsheet-multi-tenant#Database Isolation"]}
+- {type: exact, use: tuning, q: "psychic signatures ECDSA", right: ["wstg-jwt#Psychic Signatures", "rfc-8725#3.4 Validate Cryptographic Inputs"]}
+- {type: exact, use: test, q: "explicit typing typ header", right: ["rfc-8725#3.11 Use Explicit Typing", "cheatsheet-jwt#Cross-JWT and token type", "cheatsheet-jwt#Header fields"]}
+
+# Security topics that the library doesn't cover
+- {type: none, use: tuning, q: "How do I test for cross-site scripting in a comment field?"}
+- {type: none, use: test, q: "CSRF token missing on a form"}
+- {type: none, use: tuning, q: "Is the site protected against clickjacking with X-Frame-Options?"}
+- {type: none, use: test, q: "XML external entity attack in an uploaded file"}
+- {type: none, use: tuning, q: "Can an uploaded picture contain a virus?"}
+- {type: none, use: test, q: "How do I find a buffer overflow in a C program?"}
+- {type: none, use: tuning, q: "Which TLS versions should the web server turn off?"}
+- {type: none, use: test, q: "Take over a forgotten subdomain"}
+- {type: none, use: tuning, q: "How do I train staff to spot phishing emails?"}
+- {type: none, use: test, q: "Harden a Docker container image"}
+- {type: none, use: tuning, q: "HTTP request smuggling between a proxy and a server"}
+- {type: none, use: test, q: "Prototype pollution in JavaScript"}
+- {type: none, use: tuning, q: "Set the CORS policy for a public website"}
+- {type: none, use: test, q: "Exploit a race condition in a payment"}
+- {type: none, use: tuning, q: "Crack a Wi-Fi password"}
+- {type: none, use: test, q: "Check a mobile app for root detection"}
+# Nothing to do with security testing
+- {type: none, use: tuning, q: "What is the best way to bake sourdough bread?"}
+- {type: none, use: test, q: "How many days of parental leave do employees get?"}
+- {type: none, use: tuning, q: "Who won the football world cup in 2018?"}
+- {type: none, use: test, q: "Book a meeting room for Tuesday afternoon"}
+- {type: none, use: tuning, q: "Write a poem about the sea"}
+- {type: none, use: test, q: "How do I centre a box on a web page with CSS?"}
+- {type: none, use: tuning, q: "What dose of ibuprofen is safe for a child?"}
+- {type: none, use: test, q: "Convert miles to kilometres"}
+- {type: none, use: tuning, q: "How do I train a neural network to recognise cats?"}
+- {type: none, use: test, q: "Opening hours of the city library"}
+- {type: none, use: tuning, q: "Fix a leaking kitchen tap"}
+- {type: none, use: test, q: "How do I speed up a slow React page?"}
+
+# Asked about a project's own documents, which are the samples in sample_project/. A first
+# threshold did badly on half of these, so all of them now set it, and new ones below test it.
+- {type: project, project: clinic-notes, use: tuning, q: "idle timeout for employees", right: ["clinic-notes.md#Sessions and tokens"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Which kinds of user are there?", right: ["clinic-notes.md#Roles"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Can the front desk read medical notes?", right: ["clinic-notes.md#Who can see what"]}
+- {type: project, project: clinic-notes, use: tuning, q: "What happens after too many failed logins?", right: ["clinic-notes.md#Signing in"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Where is the public key?", right: ["clinic-notes.md#Sessions and tokens"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Is data kept apart between locations?", right: ["clinic-notes.md#Sites"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Which request cancels a booking, and who may send it?", right: ["clinic-notes.md#Appointments"]}
+- {type: project, project: clinic-notes, use: tuning, q: "sort parameter", right: ["clinic-notes.md#Appointments"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Who can void an invoice?", right: ["clinic-notes.md#Billing"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Are credit card details saved?", right: ["clinic-notes.md#Billing"]}
+- {type: project, project: clinic-notes, use: tuning, q: "When is the test system wiped?", right: ["clinic-notes.md#Test environment"]}
+- {type: project, project: clinic-notes, use: tuning, q: "base URL of the test copy", right: ["clinic-notes.md#Test environment"]}
+- {type: project, project: clinic-notes, use: tuning, q: "maximum length of the search text", right: ["clinic-notes.md#Known limits"]}
+- {type: project, project: clinic-notes, use: tuning, q: "Who must agree before we trigger SMS?", right: ["clinic-notes.md#Contacts"]}
+- {type: project, project: clinic-notes, use: tuning, q: "RS256", right: ["clinic-notes.md#Sessions and tokens"]}
+- {type: project, project: clinic-notes, use: tuning, q: "How do patients log in without a password?", right: ["clinic-notes.md#Signing in"]}
+- {type: project-none, project: clinic-notes, use: tuning, q: "Which programming language is the server written in?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "How are backups encrypted?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "What is the refund policy for cancelled holidays?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "Which cloud provider hosts the live system?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "How do I upload an X-ray image?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "Is there a mobile app for Android?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "What is the best way to bake sourdough bread?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "Who won the football world cup in 2018?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "Which password hashing method is used?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "How do I join the company pension?"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "GraphQL schema"}
+- {type: project-none, project: clinic-notes, use: tuning, q: "What colour is the logo?"}
+- {type: project, project: tool-hire-guide, use: test, q: "Do drivers have their own app?", right: ["tool-hire-guide.md#Accounts"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Who is able to alter what a hire costs?", right: ["tool-hire-guide.md#Permissions"]}
+- {type: project, project: tool-hire-guide, use: test, q: "How much money can a shop worker give back?", right: ["tool-hire-guide.md#Permissions"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Does logging out really end the token?", right: ["tool-hire-guide.md#Access tokens"]}
+- {type: project, project: tool-hire-guide, use: test, q: "aud value", right: ["tool-hire-guide.md#Access tokens"]}
+- {type: project, project: tool-hire-guide, use: test, q: "HS256", right: ["tool-hire-guide.md#Access tokens"]}
+- {type: project, project: tool-hire-guide, use: test, q: "What can the tool list be sorted by?", right: ["tool-hire-guide.md#Finding tools"]}
+- {type: project, project: tool-hire-guide, use: test, q: "How many results are on one page?", right: ["tool-hire-guide.md#Finding tools"]}
+- {type: project, project: tool-hire-guide, use: test, q: "How long are damage pictures stored?", right: ["tool-hire-guide.md#Deposits and damage"]}
+- {type: project, project: tool-hire-guide, use: test, q: "When does the customer get the deposit back?", right: ["tool-hire-guide.md#Deposits and damage"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Which database does it use?", right: ["tool-hire-guide.md#Technology"]}
+- {type: project, project: tool-hire-guide, use: test, q: "What language is the backend built with?", right: ["tool-hire-guide.md#Technology"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Where do I get the test passwords?", right: ["tool-hire-guide.md#Test data"]}
+- {type: project, project: tool-hire-guide, use: test, q: "At what time of day may we run tests?", right: ["tool-hire-guide.md#When testing is allowed"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Who do I call if the system slows down?", right: ["tool-hire-guide.md#When testing is allowed"]}
+- {type: project, project: tool-hire-guide, use: test, q: "Is the payment page in scope?", right: ["tool-hire-guide.md#Not included"]}
+- {type: project, project: clinic-notes, use: test, q: "Which site does a signed-in person belong to?", right: ["clinic-notes.md#Sites"]}
+- {type: project, project: clinic-notes, use: test, q: "How do managers give someone a different role?", right: ["clinic-notes.md#Roles"]}
+- {type: project, project: clinic-notes, use: test, q: "How slow is a spreadsheet export?", right: ["clinic-notes.md#Known limits"]}
+- {type: project, project: clinic-notes, use: test, q: "On what day are bills created?", right: ["clinic-notes.md#Billing"]}
+- {type: project-none, project: tool-hire-guide, use: test, q: "Which languages has the app been translated into?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "How are encryption keys rotated?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "Is there a loyalty card?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "How do I report a bug in the design?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "What is the capital of Peru?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "How do I grow tomatoes indoors?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "WebSocket events"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "Who designed the database tables?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "How is spam filtered?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "What insurance do drivers need?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "Do we support dark mode?"}
+- {type: project-none, project: tool-hire-guide, use: test, q: "How many people work at head office?"}

@@ -64,8 +64,9 @@ class World:
         self.store = Store(self.path, self.embedder)
         self.approve(*approved)
 
-    def approve(self, *ids: str) -> None:
-        self.library = KnowledgeLibrary(catalogue(*ids), self.store, self.embedder)
+    def approve(self, *ids: str, least: float = 0) -> None:
+        """The real threshold was set for the real model, so it is off unless a test sets one."""
+        self.library = KnowledgeLibrary(catalogue(*ids), self.store, self.embedder, least, least)
 
     def share_entries(self) -> None:
         self.store.replace_shared([entry_document(entry) for entry in ENTRIES])

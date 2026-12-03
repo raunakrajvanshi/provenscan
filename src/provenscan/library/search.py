@@ -18,6 +18,10 @@ Way = Literal["keyword", "meaning"]
 ALL_KINDS: tuple[Kind, ...] = ("catalogue", "guide", "project", "finding")
 MOST = 5
 LONGEST_QUERY = 1000
+# Set by `provenscan library measure` from some of library_data/questions.yaml.
+WORDS_WEIGHT = 0.2
+LEAST_SHARED = 0.72  # tests and guides: many long passages about similar things
+LEAST_PROJECT = 0.565  # a project's own text: fewer, shorter passages
 _WORD = re.compile(r"[^\W_]+")
 _COMMON = frozenset(
     _WORD.findall(
@@ -37,8 +41,7 @@ class Passage(BaseModel):
     section: str
     text: str
     project_id: str
-    likeness: float
-    """How close the meaning is to the question, up to 1."""
+    relevance: float
 
 
 def words(text: str) -> list[str]:
@@ -47,21 +50,25 @@ def words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found]
 
 
-def keyword_scores(query: str, texts: Sequence[str]) -> list[float]:
-    """BM25. It counts only the given texts, so hidden ones can't affect the order."""
+def keyword_scores(query: str, texts: Sequence[str]) -> tuple[list[float], list[float]]:
+    """BM25, and the share of the question's words that each text has, where rare words count more.
+
+    Only the given texts are counted, so hidden ones can't affect the result."""
     counts = [Counter(words(text)) for text in texts]
     lengths = [count.total() for count in counts]
     usual = sum(lengths) / len(lengths) or 1
-    scores = [0.0] * len(texts)
-    for word in set(words(query)):
+    scores, shares, total = [0.0] * len(texts), [0.0] * len(texts), 0.0
+    for word in sorted(set(words(query))):
         holders = sum(word in count for count in counts)
         rarity = math.log(1 + (len(texts) - holders + 0.5) / (holders + 0.5))
+        total += rarity
         for n, count in enumerate(counts):
             if times := count[word]:
                 scores[n] += (
                     rarity * times * 2.2 / (times + 1.2 * (0.25 + 0.75 * lengths[n] / usual))
                 )
-    return scores
+                shares[n] += rarity
+    return scores, [share / (total or 1) for share in shares]
 
 
 def _ranks(scores: Sequence[float]) -> dict[int, int]:
@@ -79,15 +86,26 @@ def fuse(rankings: Sequence[dict[int, int]]) -> list[int]:
     return sorted(total, key=lambda n: (-total[n], n))
 
 
-def _passage(row: Row, likeness: float) -> Passage:
+def _passage(row: Row, relevance: float) -> Passage:
     fields = row._asdict()
     del fields["vector"]
-    return Passage(**fields, likeness=round(likeness, 4))
+    return Passage(**fields, relevance=round(relevance, 4))
 
 
 class KnowledgeLibrary:
-    def __init__(self, catalogue: Catalogue, store: Store, embedder: Embedder) -> None:
+    def __init__(
+        self,
+        catalogue: Catalogue,
+        store: Store,
+        embedder: Embedder,
+        least_shared: float = LEAST_SHARED,
+        least_project: float = LEAST_PROJECT,
+    ) -> None:
         self._catalogue, self._store, self._embedder = catalogue, store, embedder
+        self._least_shared, self._least_project = least_shared, least_project
+
+    def _relevant(self, row: Row, relevance: float) -> bool:
+        return relevance >= (self._least_project if row.project_id else self._least_shared)
 
     def get(self, entry_id: str) -> CatalogueEntry:
         return self._catalogue.get(entry_id)
@@ -106,7 +124,7 @@ class KnowledgeLibrary:
         kinds: Collection[Kind] = ALL_KINDS,
         ways: Collection[Way] = ("keyword", "meaning"),
     ) -> list[Passage]:
-        """Return up to 5 passages."""
+        """Return up to 5 passages, best first, or none if nothing is relevant enough."""
         if not project_id.strip():
             raise LibraryError("a search needs a project")
         query = query[:LONGEST_QUERY].strip()
@@ -114,13 +132,13 @@ class KnowledgeLibrary:
         if not rows:
             return []
         likeness = [float(n) for n in as_matrix(rows) @ self._embedder.question(query)]
-        rankings: list[dict[int, int]] = []
-        if "keyword" in ways:
-            texts = [f"{row.document} {row.title} {row.section} {row.text}" for row in rows]
-            rankings.append(_ranks(keyword_scores(query, texts)))
-        if "meaning" in ways:
-            rankings.append(_ranks(likeness))
-        return [_passage(rows[n], likeness[n]) for n in fuse(rankings)[:MOST]]
+        texts = [f"{row.document} {row.title} {row.section} {row.text}" for row in rows]
+        scores, shares = keyword_scores(query, texts)
+        rankings = {"keyword": _ranks(scores), "meaning": _ranks(likeness)}
+        relevance = [a + WORDS_WEIGHT * b for a, b in zip(likeness, shares, strict=True)]
+        order = fuse([rankings[way] for way in ways])
+        order = [n for n in order if self._relevant(rows[n], relevance[n])]
+        return [_passage(rows[n], relevance[n]) for n in order[:MOST]]
 
 
 def open_store(db: Path) -> Store:

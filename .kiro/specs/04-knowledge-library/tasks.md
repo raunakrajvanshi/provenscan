@@ -20,12 +20,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.1 Implement `get` with version and approval checks
     - _Requirements: 1.4, 1.3_
 
-- [ ] 3. Build search
+- [x] 3. Build search
   - [x] 3.1 Import guides and project documents, split by heading
     - _Requirements: 3.1_
   - [x] 3.2 Add keyword search, local embeddings and rank fusion
     - _Requirements: 3.1_
-  - [ ] 3.3 Set the no-result threshold from test data
+  - [x] 3.3 Set the no-result threshold from test data
     - _Requirements: 3.3_
 
 - [ ] 4. Protect project data

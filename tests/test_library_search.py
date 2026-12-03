@@ -37,9 +37,21 @@ def test_words_ignore_case_common_words_and_plurals() -> None:
 
 def test_rare_words_and_short_texts_score_higher() -> None:
     texts = ["token token", "token jku", "token " + "other " * 40, "nothing"]
-    scores = keyword_scores("token jku", texts)
+    scores, shares = keyword_scores("token jku", texts)
     assert scores[1] == max(scores) and scores[0] > scores[2] > scores[3] == 0
-    assert keyword_scores("token", [""]) == [0]
+    assert shares[1] == 1 and 0.5 > shares[0] == shares[2] > shares[3] == 0
+    assert keyword_scores("token", [""]) == ([0], [0])
+
+
+def test_a_weak_match_is_left_out(world: World) -> None:
+    world.store.add(
+        [document("strong", "signature check"), document("weak", "signature of a poem")]
+    )
+    best, worst = world.library.search("signature check", project_id="clinic")
+    world.approve(least=(best.relevance + worst.relevance) / 2)
+    found = world.library.search("signature check", project_id="clinic")
+    assert [p.document for p in found] == [best.document] == ["strong"]
+    assert world.library.search("bread recipe", project_id="clinic") == []
 
 
 def test_fusion_rewards_agreement() -> None:

@@ -21,6 +21,7 @@ LARGEST_FILE = 2_000_000
 _MARKDOWN = re.compile(r"(#{1,6})\s+(.*?)[\s#]*")
 _NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.\s+(\S.*)")
 _FENCE = re.compile(r"\s*(`{3,}|~{3,})")
+_NOT_CONTENT = re.compile(r"^(_Copyright .*_|\|ID +\|\n\|-+\|\n\|WSTG-.*\|)$", re.MULTILINE)
 _NOT_GUIDANCE = {"references", "tools", "related test cases", "iana considerations"}
 
 
@@ -163,7 +164,7 @@ def read_guides(data: Path) -> list[Document]:
         content = (data / "guides" / source["file"]).read_bytes()
         if hashlib.sha256(content).hexdigest() != source["sha256"]:
             raise LibraryError(f"{source['id']} isn't the recorded version, run fetch.py")
-        text = re.sub(r"^_Copyright .*_$", "", content.decode("utf-8-sig"), flags=re.MULTILINE)
+        text = _NOT_CONTENT.sub("", content.decode("utf-8-sig"))
         title = f"{source['publisher']}: {source['title']}"
         numbered = source["file"].endswith(".txt")
         guides.append(
