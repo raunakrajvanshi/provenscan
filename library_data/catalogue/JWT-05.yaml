@@ -1,0 +1,33 @@
+id: JWT-05
+title: "Tell the app which key to trust"
+area: jwt
+description: >-
+  A token's header can say which key to check it with. If the app trusts the kid, jwk, jku or
+  x5u values without checking them, an attacker can point it to a key of their own.
+applies_when: >-
+  Tokens have a kid, jwk, jku or x5u header, or the app reads one if it's present.
+safe_steps:
+  - >-
+    Confirm that the original token works on one read-only route, and that a random
+    signature is rejected.
+  - >-
+    Create a key pair just for this test.
+  - >-
+    Sign a token with it and put the public key in the jwk header.
+  - >-
+    Then try jku and x5u with an address on the test network's own key host. Never use an
+    address on the internet.
+  - >-
+    Then try a kid that names the test key. Don't use file paths or database commands in
+    kid.
+proof: >-
+  The app accepts a token signed with the test key.
+control: >-
+  The original token works on the same route, and the same token with a random signature is
+  rejected. The same token without the header change is also rejected.
+fix: >-
+  Keep a fixed list of trusted keys on the server. Use kid only to choose from that list, and
+  ignore jwk, jku and x5u from the token.
+severity: critical
+sources: [rfc-8725, cwe-347, wstg-jwt, cheatsheet-jwt]
+version: 1

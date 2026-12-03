@@ -1,0 +1,36 @@
+id: JWT-02
+title: "Switch the signing method (RS256 to HS256)"
+area: jwt
+description: >-
+  With RS256 the app signs with a private key and checks with a public one. With HS256 one
+  shared secret does both. If the app lets the token choose, an attacker can switch to HS256
+  and use the public key, which anyone can get, as the secret. Also called algorithm confusion
+  or key confusion.
+applies_when: >-
+  Tokens use RS256 or another public-key method, such as RS512, PS256 or ES256, and the app's
+  public key is available from a JWKS address, the project documents or the owner.
+safe_steps:
+  - >-
+    Confirm that the original token works on one read-only route, and that a random
+    signature is rejected.
+  - >-
+    Get the app's public key from its approved address or documents.
+  - >-
+    Change only the header's alg value from RS256 to HS256. Keep the contents as they were.
+  - >-
+    Sign the token with HMAC-SHA256, using the exact text of the app's public key as the
+    secret. Try the common forms of the same key, for example with and without a final line
+    break.
+  - >-
+    Send it to the same read-only route, and repeat once if it's accepted.
+proof: >-
+  The app accepts the HS256 token that was signed with its own public key.
+control: >-
+  The original token works, and a randomly signed token must be rejected on the same route. If
+  the random signature is accepted, report JWT-03 and not this.
+fix: >-
+  Fix the expected algorithm in the server's code, and never take it from the token. Use
+  separate keys and checks for each algorithm.
+severity: critical
+sources: [rfc-8725, cwe-347, wstg-jwt, cheatsheet-jwt]
+version: 1

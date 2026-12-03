@@ -1,0 +1,32 @@
+id: JWT-04
+title: "Work out a weak signing secret"
+area: jwt
+description: >-
+  Tokens signed with HS256 are only as safe as the shared secret. If it's a common word or a
+  default, anyone with one token can find the secret on their own computer and sign new
+  tokens.
+applies_when: >-
+  Tokens use HS256, HS384 or HS512, and a test account can get one.
+safe_steps:
+  - >-
+    Take one token that was issued to a test account of this run.
+  - >-
+    Compare its signature offline with an approved list of up to 10,000 weak secrets. This
+    sends nothing to the app.
+  - >-
+    If one matches, sign a new token for the same test account and send it to one read-only
+    route.
+  - >-
+    Report only that the secret is weak. Never write it in logs, reports or messages.
+proof: >-
+  A secret from the list produces the token's signature, and the app accepts a new token
+  signed with it.
+control: >-
+  The original token works on the same route, and the same token with a random signature is
+  rejected.
+fix: >-
+  Use a random secret of at least 32 bytes from a secret store, and change the weak one now.
+  Consider a public-key method so that fewer systems hold the secret.
+severity: critical
+sources: [rfc-8725, cwe-1391, wstg-jwt, cheatsheet-jwt]
+version: 1

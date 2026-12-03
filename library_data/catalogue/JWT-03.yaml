@@ -1,0 +1,31 @@
+id: JWT-03
+title: "Edit the token and keep the old signature"
+area: jwt
+description: >-
+  Someone changes the user or role inside a token without signing it again, and the app still
+  trusts it. The app reads the contents but never checks the signature. Also called payload
+  tampering or an unverified signature.
+applies_when: >-
+  The app uses signed tokens whose contents name the user, role or organisation.
+safe_steps:
+  - >-
+    Confirm that the original token works on one read-only route that shows who is signed
+    in.
+  - >-
+    Change the user or role in the contents to that of another test account. Leave the
+    header and the old signature as they were.
+  - >-
+    Send the edited token to the same route.
+  - >-
+    Also send the original contents with a random signature.
+proof: >-
+  The app accepts the edited token and acts as the other test account.
+control: >-
+  The original token works as the original user, and text that isn't a token at all is
+  rejected, so the route does need one.
+fix: >-
+  Verify the signature before reading anything in the token, and refuse the request if it
+  fails. Use the library's verify function, not its decode function.
+severity: critical
+sources: [rfc-8725, cwe-347, cwe-345, wstg-jwt]
+version: 1

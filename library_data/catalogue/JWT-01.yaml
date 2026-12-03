@@ -1,0 +1,31 @@
+id: JWT-01
+title: "Remove the signature completely (alg none)"
+area: jwt
+description: >-
+  A login token names its own signing method. Some apps accept the method "none", which means
+  no signature, so anyone can write a token that says they are an administrator. Also written
+  as alg: none.
+applies_when: >-
+  The app uses signed JSON Web Tokens (JWTs), and a test account can get one.
+safe_steps:
+  - >-
+    Pick one read-only route that needs a token, and confirm that the original token works.
+  - >-
+    Send the token with a random signature, and confirm that it's rejected.
+  - >-
+    Change the header's alg value to none, keep the contents as they were, and remove the
+    signature but keep the final dot.
+  - >-
+    Also try the spellings None, NONE and nOnE, because some apps block only one of them.
+proof: >-
+  The app accepts a token that has no signature.
+control: >-
+  The original token works on the same route, and the same token with a random signature is
+  rejected. If the random signature is accepted, the signature isn't checked at all: report
+  JWT-03 instead.
+fix: >-
+  Tell the library exactly which algorithms to accept, and never include none. Don't choose
+  the algorithm from the token's own header.
+severity: critical
+sources: [rfc-8725, cwe-347, wstg-jwt, cheatsheet-jwt]
+version: 1

@@ -43,3 +43,14 @@ def test_sql_injection_entries() -> None:
     assert "more than 3 seconds" in words("SQLI-03") and "at most 5" in words("SQLI-03")
     assert "Never select from a table" in words("SQLI-04")
     assert all("person's approval" in words(i) for i in ("SQLI-05", "SQLI-07"))
+
+
+def test_forged_token_entries() -> None:
+    assert "alg: none" in words("JWT-01") and "nOnE" in words("JWT-01")
+    switched = words("JWT-02")
+    assert "using the exact text of the app's public key as the secret" in switched
+    assert "a randomly signed token must be rejected" in switched
+    assert "signature" in words("JWT-03") and "role" in words("JWT-03")
+    assert "offline" in words("JWT-04")
+    assert all(name in words("JWT-05") for name in ("kid", "jwk", "jku", "x5u"))
+    assert "Never use an address on the internet" in words("JWT-05")
