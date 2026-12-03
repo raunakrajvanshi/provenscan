@@ -43,9 +43,12 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
 ignore = ["B008"] # FastAPI declares dependencies in default arguments
 
 [tool.pytest.ini_options]
-addopts = "-q -m 'not lab'"
+addopts = "-q -m 'not lab and not search_model'"
 testpaths = ["tests"]
-markers = ["lab: needs the private Docker network and database"]
+markers = [
+    "lab: needs the private Docker network and database",
+    "search_model: needs `provenscan library fetch-model` first",
+]
 
 [tool.pyright]
 typeCheckingMode = "strict"

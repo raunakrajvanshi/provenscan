@@ -23,12 +23,29 @@ def add(modules: Any) -> None:  # noqa: ANN401
         default=Path(os.environ.get("PROVENSCAN_LIBRARY", "library_data")),
         help="the folder with the tests and guides (default: %(default)s)",
     )
+    library.add_argument(
+        "--db",
+        type=Path,
+        default=Path(os.environ.get("PROVENSCAN_LIBRARY_DB", "data/library.db")),
+        help="where passages are kept (default: %(default)s)",
+    )
     actions = library.add_subparsers(dest="action", required=True)
     actions.add_parser("check", help="list the tests that can't be used, and why")
     actions.add_parser("show", help="show a test, approved or not").add_argument("id")
     approving = actions.add_parser("approve", help="approve tests after reading them")
     approving.add_argument("ids", nargs="+", metavar="ID")
     approving.add_argument("--by", required=True, help="the security reviewer's full name")
+    actions.add_parser("fetch-model", help="download the search model, which then runs here")
+    actions.add_parser("build", help="read the approved tests and the guides into the library")
+    adding = actions.add_parser("add", help="add a project's document")
+    adding.add_argument("--project", required=True)
+    adding.add_argument("--file", type=Path, required=True)
+    adding.add_argument("--name", help="replaces the document with this name (default: file name)")
+    searching = actions.add_parser("search", help="find guidance for a project")
+    searching.add_argument("query")
+    searching.add_argument("--project", required=True)
+    kinds = ("catalogue", "guide", "project", "finding")
+    searching.add_argument("--kind", action="append", choices=kinds, help="default: every kind")
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -59,6 +76,60 @@ def _approve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _fetch_model(args: argparse.Namespace) -> int:
+    from provenscan.library.embedding import fetch_model
+
+    print(f"ready: {fetch_model()}")
+    return 0
+
+
+# Search needs large packages that the gateway doesn't have, so they are loaded only here.
+
+
+def _build(args: argparse.Namespace) -> int:
+    from provenscan.library.passages import entry_document, read_guides
+    from provenscan.library.search import open_store
+
+    entries = open_catalogue(args.data).entries
+    documents = [*map(entry_document, entries), *read_guides(args.data)]
+    open_store(args.db).replace_shared(documents)
+    passages = sum(len(document.sections) for document in documents)
+    print(f"{len(entries)} approved tests and {len(documents) - len(entries)} guides are ready")
+    print(f"{passages} passages")
+    return 0
+
+
+def _add(args: argparse.Namespace) -> int:
+    from provenscan.library.passages import read_project_document
+    from provenscan.library.search import open_store
+
+    document = read_project_document(args.file, args.project, args.name)
+    open_store(args.db).add([document])
+    print(f"{document.id} is ready for {document.project_id}: {len(document.sections)} passages")
+    return 0
+
+
+def _search(args: argparse.Namespace) -> int:
+    from provenscan.library.search import ALL_KINDS, open_library
+
+    library = open_library(args.data, args.db)
+    found = library.search(args.query, project_id=args.project, kinds=args.kind or ALL_KINDS)
+    for n, passage in enumerate(found, 1):
+        print(f"{n}. {passage.document} | {passage.section} | version {passage.version}")
+        print(f"   {' '.join(passage.text.split())[:150]}")
+    if not found:
+        print("nothing relevant was found")
+    return 0 if found else 1
+
+
 def run(args: argparse.Namespace) -> int:
-    commands = {"check": _check, "show": _show, "approve": _approve}
+    commands = {
+        "check": _check,
+        "show": _show,
+        "approve": _approve,
+        "fetch-model": _fetch_model,
+        "build": _build,
+        "add": _add,
+        "search": _search,
+    }
     return commands[args.action](args)

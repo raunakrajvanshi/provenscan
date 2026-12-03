@@ -23,7 +23,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 3. Build search
   - [x] 3.1 Import guides and project documents, split by heading
     - _Requirements: 3.1_
-  - [ ] 3.2 Add keyword search, local embeddings and rank fusion
+  - [x] 3.2 Add keyword search, local embeddings and rank fusion
     - _Requirements: 3.1_
   - [ ] 3.3 Set the no-result threshold from test data
     - _Requirements: 3.3_
