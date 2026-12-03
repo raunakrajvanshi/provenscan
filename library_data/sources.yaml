@@ -1,0 +1,271 @@
+# Outside sources. fetch.py downloads them and checks each hash. See guides/NOTICE.md for licences.
+
+- id: wstg-authorization-bypass
+  title: "Testing for Bypassing Authorization Schema"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/09-Authorization/02-Bypassing_Authorization_Schema.md
+  file: wstg/wstg-authorization-bypass.md
+  sha256: 4eca70eff7cb71eabb5626ea37ab045e9a741b208a77165039180cfdd04bcd3a
+
+- id: wstg-privilege-escalation
+  title: "Testing for Privilege Escalation"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/09-Authorization/03-Privilege_Escalation.md
+  file: wstg/wstg-privilege-escalation.md
+  sha256: 9c470e35216dc89b3890400fb8e4ba549a9e262a0e0a551c736db78d6be452aa
+
+- id: wstg-idor
+  title: "Testing for Insecure Direct Object References"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/09-Authorization/04-Insecure_Direct_Object_References.md
+  file: wstg/wstg-idor.md
+  sha256: 80b2d62ff972f048212931fda22741e7533f09bccc76d05b9cc931c48c1391f6
+
+- id: wstg-logout
+  title: "Testing for Logout Functionality"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/06-Logout_Functionality.md
+  file: wstg/wstg-logout.md
+  sha256: 1333d145aeaf7651e91e61f06278b3285b92907af4ddf82c0a78fda8766f9e79
+
+- id: wstg-session-timeout
+  title: "Testing Session Timeout"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/07-Session_Timeout.md
+  file: wstg/wstg-session-timeout.md
+  sha256: a438faf5e249c449ceeaa409f5d6dedfcc5eeaaba7f21ed9ff73c384b0117e40
+
+- id: wstg-jwt
+  title: "Testing JSON Web Tokens"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/10-JSON_Web_Tokens.md
+  file: wstg/wstg-jwt.md
+  sha256: a3c10f115cea56fc2f8a1013706ea401411da07d26865fff7eaae9d8ccab4f23
+
+- id: wstg-sql-injection
+  title: "Testing for SQL Injection"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/11-Injection/01-SQL_Injection.md
+  file: wstg/wstg-sql-injection.md
+  sha256: f7aa359eb1513b6d8493990fa686ca44285e92440da743ec2287db97dcda3d0e
+
+- id: wstg-api-object-access
+  title: "API Broken Object Level Authorization"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/16-API_Testing/02-Broken_Object_Level_Authorization.md
+  file: wstg/wstg-api-object-access.md
+  sha256: 547439e8c850039a320de0ee9c1a604655a009f46782b2b2140d1bb4189ef71e
+
+- id: wstg-api-data-exposure
+  title: "API Excessive Data Exposure"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/16-API_Testing/03-Excessive_Data_Exposure.md
+  file: wstg/wstg-api-data-exposure.md
+  sha256: 3a56703ccfa45cc238ae870d3eb3760c67b9ff87d07aa268b4e5d6642d63fb88
+
+- id: wstg-api-function-access
+  title: "API Broken Function Level Authorization"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/16-API_Testing/04-Broken_Function_Level_Authorization.md
+  file: wstg/wstg-api-function-access.md
+  sha256: 5b0f9242c5179dacb9d0a7c5992c74842f83b82701bf3efbd3ce3807012ed7c0
+
+- id: wstg-api-mass-assignment
+  title: "API Mass Assignment"
+  publisher: OWASP Web Security Testing Guide
+  version: "075d570981ca"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/16-API_Testing/07-Mass_Assignment.md
+  file: wstg/wstg-api-mass-assignment.md
+  sha256: 5a2a643f07aeb484524012394973bcb93955b319e4c22c656b9a7f5d35fabc02
+
+- id: cheatsheet-authorization
+  title: "Authorization Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/Authorization_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-authorization.md
+  sha256: ce410e5cc07f3dc39f40a3d3121408faabbc73e8ebfddc8f35f0d81b7e30175e
+
+- id: cheatsheet-idor
+  title: "Insecure Direct Object Reference Prevention Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-idor.md
+  sha256: 3b0cef632300124beb38ba4169cc163cfce44dd768885e58fb56b4285c42da7f
+
+- id: cheatsheet-jwt
+  title: "JSON Web Token Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/JSON_Web_Token_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-jwt.md
+  sha256: a6b9c1f153e2e158f8f3703a4b0d714647c682fb6d5fd0d0c3541fce0df9a2ad
+
+- id: cheatsheet-mass-assignment
+  title: "Mass Assignment Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/Mass_Assignment_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-mass-assignment.md
+  sha256: 93b827dfc23a3cdb0b31a32707b9f8647d7b0d7a0344cd9d7efd926dfd9f4ac9
+
+- id: cheatsheet-multi-tenant
+  title: "Multi Tenant Security Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-multi-tenant.md
+  sha256: ed7322778a3ff954e4667f05f9c1c4ba24657b326a3df6b591e04456e3bd458d
+
+- id: cheatsheet-sql-injection
+  title: "SQL Injection Prevention Cheat Sheet"
+  publisher: OWASP Cheat Sheet Series
+  version: "43afc3e61edb"
+  licence: CC BY-SA 4.0
+  url: https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md
+  file: cheatsheets/cheatsheet-sql-injection.md
+  sha256: 6c377eef95804d03ed29c27b8002a1d714ced833dfc651e1ee69ccf4abdadd6b
+
+- id: rfc-8725
+  title: "JSON Web Token Best Current Practices"
+  publisher: IETF
+  version: "RFC 8725, February 2020"
+  licence: IETF Trust Legal Provisions
+  url: https://www.rfc-editor.org/rfc/rfc8725.txt
+  file: rfc/rfc8725.txt
+  sha256: 737b7013a2495dcfd5481cf4c57c87e2455d537c4cec1140c9096a71fcef0812
+
+- id: cwe-89
+  title: "SQL Injection"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/89
+  file: cwe/cwe-89.md
+  sha256: e79b82921dcf18c46729df43c450a657608d1fea79431058cb113ed26fccea06
+
+- id: cwe-213
+  title: "Exposure of Sensitive Information Due to Incompatible Policies"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/213
+  file: cwe/cwe-213.md
+  sha256: 434388b24e3696b0773fc1d582fcb1892cca8f2543850150d2951ac18bc31061
+
+- id: cwe-269
+  title: "Improper Privilege Management"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/269
+  file: cwe/cwe-269.md
+  sha256: 2a48587598656331d56cd22bbc785fe0e61abc4f429b223e6a760d3804029e94
+
+- id: cwe-345
+  title: "Insufficient Verification of Data Authenticity"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/345
+  file: cwe/cwe-345.md
+  sha256: 9b052a5fdc0882a7916535ae2ad89f024afc4bf2989797295b482f1e62da5d7c
+
+- id: cwe-347
+  title: "Improper Verification of Cryptographic Signature"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/347
+  file: cwe/cwe-347.md
+  sha256: 0da6fe0e4b0b73d5daf314fb3c7f86ef37199e391e334e2b8c23c6cc7ebf213e
+
+- id: cwe-639
+  title: "Authorization Bypass Through User-Controlled Key"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/639
+  file: cwe/cwe-639.md
+  sha256: 52be7110ce380c185147995d9a568e10cc12dc4d22752b206601e16ebf7ae879
+
+- id: cwe-672
+  title: "Operation on a Resource after Expiration or Release"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/672
+  file: cwe/cwe-672.md
+  sha256: 1356a81279e8293d37eaa5fc4b23f9a79f7a63ae1a693001027c42c20979f0e4
+
+- id: cwe-862
+  title: "Missing Authorization"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/862
+  file: cwe/cwe-862.md
+  sha256: b9708c83867e5df4b57df2180fa9c1c82d0d626326c038d9fe7e6a1c180f4981
+
+- id: cwe-863
+  title: "Incorrect Authorization"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/863
+  file: cwe/cwe-863.md
+  sha256: 63efa96531d64007365ec052619283f1bfc622e68cb5ddbbb8074175c11f7411
+
+- id: cwe-915
+  title: "Improperly Controlled Modification of Object Attributes"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/915
+  file: cwe/cwe-915.md
+  sha256: c2e4608ab5bb076e31879515fd29e9ad18a4cb9377cc314a953f742eea65eadd
+
+- id: cwe-1391
+  title: "Use of Weak Credentials"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/1391
+  file: cwe/cwe-1391.md
+  sha256: 5ccfd4e3020334f2d9f62a8f9cd5fa9dfc4db85efa101f2ba5eedb0601e0d93c
+
+- id: cwe-1464
+  title: "Improper Session Invalidation"
+  publisher: MITRE CWE
+  version: "4.22"
+  licence: CWE Terms of Use
+  url: https://cwe-api.mitre.org/api/v1/cwe/weakness/1464
+  file: cwe/cwe-1464.md
+  sha256: 7c9eef15b414df17284865b1973d3b5bf24b071f39f8b41e02bb76fcb8437fbf

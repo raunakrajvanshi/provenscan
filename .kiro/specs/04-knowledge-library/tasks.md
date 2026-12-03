@@ -3,7 +3,7 @@
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
 - [ ] 1. Write the catalogue
-  - [ ] 1.1 Define the entry schema and completeness check
+  - [x] 1.1 Define the entry schema and completeness check
     - _Requirements: 1.2, 1.3_
   - [ ] 1.2 Write RBAC-01 to RBAC-08
     - _Requirements: 1.1, 1.2_

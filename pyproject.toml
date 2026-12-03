@@ -27,13 +27,16 @@ packages = ["src/provenscan"]
 [dependency-groups]
 dev = ["hypothesis>=6", "pyright>=1.1.400", "pytest>=8", "ruff>=0.12", "types-pyyaml>=6"]
 model = ["anthropic>=2"]
+# Only where search runs. The gateway and the practice app never install these.
+library = ["numpy>=2", "sentence-transformers>=6"]
 
 [tool.uv]
-default-groups = ["dev", "model"]
+default-groups = ["dev", "library", "model"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["library_data/guides"] # outside documents, kept exactly as published
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
