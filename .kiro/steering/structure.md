@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `deploy/`, `examples/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -22,10 +22,15 @@ provenscan/
     reports/              12
     code_inspection/      13
     learning/             14
-  library_data/catalogue/ 04  one file per test
+  library_data/           04
+    catalogue/            one file per test
+    guides/               outside sources, each pinned to one version
+    sample_project/       invented documents for measuring search
+    questions.yaml        labelled questions
+    approvals.yaml        written when a reviewer approves a test
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
-  data/                   consent records and their key, never in git
+  data/                   consent records and their key, the search database, never in git
   tests/
 ```
 
