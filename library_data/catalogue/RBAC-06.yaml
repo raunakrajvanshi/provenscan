@@ -1,0 +1,32 @@
+id: RBAC-06
+title: "See another clinic's or client's data"
+area: rbac
+description: >-
+  Several organisations share one app, and a user from one can see records that belong to
+  another. Also called broken tenant isolation.
+applies_when: >-
+  The app serves more than one clinic, client or company (tenant), and there are test accounts
+  in at least two of them.
+safe_steps:
+  - >-
+    Sign in as an account in the second organisation and note a marker in one of its
+    records.
+  - >-
+    Sign in as an account with the same role in the first organisation.
+  - >-
+    Request the second organisation's record, list or report, including any filter that
+    names an organisation.
+  - >-
+    Use read-only requests, and look only at records made for the test.
+proof: >-
+  The account in the first organisation receives the marker that belongs to the second
+  organisation.
+control: >-
+  The account in the second organisation can see the marker, and the first account can see its
+  own organisation's data.
+fix: >-
+  Take the organisation from the signed-in session, never from the request. Apply it to every
+  query in one shared place, or enforce it in the database.
+severity: critical
+sources: [cwe-639, cwe-863, cheatsheet-multi-tenant, wstg-api-object-access]
+version: 1

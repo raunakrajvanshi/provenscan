@@ -1,0 +1,32 @@
+id: RBAC-04
+title: "Use an action the screen hides"
+area: rbac
+description: >-
+  A button or menu item is hidden from some users, but the server doesn't refuse the action if
+  they send the request directly.
+applies_when: >-
+  The app shows different menus or buttons to different roles, and the API document lists
+  actions that a role can't see.
+safe_steps:
+  - >-
+    As the lower role, list the actions that the app shows.
+  - >-
+    Find an action in the API document that isn't shown and that the permission table
+    doesn't allow for this role.
+  - >-
+    Call it as the allowed role and note a marker.
+  - >-
+    Call it directly as the lower role. If it changes data, use a test record and wait for a
+    person's approval.
+proof: >-
+  The action works for the lower role, although it's hidden from them and the permission table
+  doesn't allow it.
+control: >-
+  The allowed role gets the same marker, and the lower role's own menu really doesn't list the
+  action.
+fix: >-
+  Treat hiding a button as a convenience only. Make the server check permission for the action
+  itself.
+severity: high
+sources: [cwe-862, wstg-authorization-bypass, wstg-api-function-access, cheatsheet-authorization]
+version: 1

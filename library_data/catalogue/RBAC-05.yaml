@@ -1,0 +1,31 @@
+id: RBAC-05
+title: "Change or delete where only viewing is allowed"
+area: rbac
+description: >-
+  The app checks permission for viewing a record but not for changing it. Switching the
+  request method from GET to PUT, PATCH or DELETE lets a view-only user alter data.
+applies_when: >-
+  A route supports reading and at least one of PUT, PATCH, POST or DELETE, and a test role may
+  only read it.
+safe_steps:
+  - >-
+    As an allowed role, create a record just for this test, or use one set aside for it.
+  - >-
+    As the view-only role, read the record to confirm that viewing works.
+  - >-
+    Wait for a person's approval, then send one change to that record as the view-only role.
+  - >-
+    Read the record back as the allowed role to see whether it changed.
+  - >-
+    Restore or remove the test record.
+proof: >-
+  The change made by the view-only role is there when the allowed role reads the record back.
+control: >-
+  The value was different before the request, and the allowed role can make the same change. A
+  success status alone isn't proof.
+fix: >-
+  Check permission separately for each method, and refuse any method that isn't explicitly
+  allowed for the role.
+severity: high
+sources: [cwe-863, wstg-authorization-bypass, wstg-api-function-access, cheatsheet-authorization]
+version: 1

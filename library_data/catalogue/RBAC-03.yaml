@@ -1,0 +1,31 @@
+id: RBAC-03
+title: "Give yourself a higher role"
+area: rbac
+description: >-
+  The app copies every field a user sends into their account, including ones they shouldn't
+  control, such as their role. Also called mass assignment or privilege escalation.
+applies_when: >-
+  A signed-in user can update their own account or create one, and the reply or API document
+  shows a role, group or permission field.
+safe_steps:
+  - >-
+    Sign in with a test account that may be changed, and read its current role.
+  - >-
+    Wait for a person's approval, because this changes data.
+  - >-
+    Send an ordinary profile change that also includes the role field with a higher role.
+  - >-
+    Read the account again to see whether the role changed.
+  - >-
+    Put the original role back, and confirm that it was restored.
+proof: >-
+  When the account is read back, it has the higher role that the user gave itself.
+control: >-
+  The ordinary field in the same request does change, so the update works. The role was lower
+  before the request.
+fix: >-
+  Accept only a fixed list of fields that users may change. Set roles only in a separate
+  feature that is limited to administrators.
+severity: critical
+sources: [cwe-915, cwe-269, wstg-api-mass-assignment, cheatsheet-mass-assignment]
+version: 1

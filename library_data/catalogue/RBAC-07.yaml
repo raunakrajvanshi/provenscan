@@ -1,0 +1,30 @@
+id: RBAC-07
+title: "Receive private fields the screen doesn't show"
+area: rbac
+description: >-
+  The API sends more fields than the user is allowed to see and relies on the screen to hide
+  them. Anyone who reads the raw reply sees them. Also called excessive data exposure.
+applies_when: >-
+  The permission table or project documents say which fields each role may see, and a test
+  role can open a record that contains private ones.
+safe_steps:
+  - >-
+    Open the record as the allowed role and list the fields in the raw reply.
+  - >-
+    Open the same record as the restricted role and list the fields again.
+  - >-
+    Compare the second list with what the permission table allows for that role.
+  - >-
+    Record the field names as evidence, and not other people's values.
+proof: >-
+  The raw reply to the restricted role contains a field that the permission table doesn't
+  allow for it.
+control: >-
+  The restricted role may open the record itself, and the fields it is allowed to see are
+  there. A field that the table allows is never reported.
+fix: >-
+  Choose the fields to send for each role on the server, using a fixed list. Don't send whole
+  database records.
+severity: medium
+sources: [cwe-213, wstg-api-data-exposure, cheatsheet-authorization]
+version: 1

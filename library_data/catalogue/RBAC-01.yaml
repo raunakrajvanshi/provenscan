@@ -1,0 +1,33 @@
+id: RBAC-01
+title: "Open someone else's record by changing its ID"
+area: rbac
+description: >-
+  The app checks that a user is signed in but not that the record belongs to them. Changing
+  the ID in the address or body returns another person's data. Also called broken object-level
+  access or an insecure direct object reference (IDOR).
+applies_when: >-
+  A route takes a record ID in its path, query or body, and two test accounts with the same
+  role own different records.
+safe_steps:
+  - >-
+    Sign in as account A and open A's own record, to learn what a normal reply looks like.
+  - >-
+    As account B, who owns the record, open it and note a marker (canary) that appears only
+    there.
+  - >-
+    As account A, request B's record by its ID. Use a read-only request.
+  - >-
+    Test only IDs that belong to the run's test accounts. Don't step through a range of IDs.
+proof: >-
+  Account A receives the marker from B's record, although the permission table doesn't allow
+  it.
+control: >-
+  Account B can open the record, so it exists. A made-up ID returns not found. A success
+  status without the marker isn't proof.
+fix: >-
+  On every request, check on the server that the signed-in user may use this exact record.
+  Look it up through the user's own records. Hard-to-guess IDs help but don't replace the
+  check.
+severity: critical
+sources: [cwe-639, wstg-idor, wstg-api-object-access, cheatsheet-idor]
+version: 1

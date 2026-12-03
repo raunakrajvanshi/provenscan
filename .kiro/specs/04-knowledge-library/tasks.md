@@ -5,7 +5,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 1. Write the catalogue
   - [x] 1.1 Define the entry schema and completeness check
     - _Requirements: 1.2, 1.3_
-  - [ ] 1.2 Write RBAC-01 to RBAC-08
+  - [x] 1.2 Write RBAC-01 to RBAC-08
     - _Requirements: 1.1, 1.2_
   - [ ] 1.3 Write SQLI-01 to SQLI-07
     - _Requirements: 1.1, 1.2_

@@ -1,0 +1,32 @@
+id: RBAC-08
+title: "Keep access after a role is removed"
+area: rbac
+description: >-
+  A person's role is taken away, but their existing session or token keeps the old rights
+  until it ends. Also called stale permissions.
+applies_when: >-
+  Roles can be changed while someone is signed in, and there is a spare test account whose
+  role may be changed.
+safe_steps:
+  - >-
+    Sign in as the spare account and open a restricted page. Keep this session.
+  - >-
+    Wait for a person's approval, then have an administrator test account remove the role.
+  - >-
+    Use the old session to open the same restricted page again.
+  - >-
+    Allow for any delay that the project documents promise, and then try once more.
+  - >-
+    Give the role back, sign in again and confirm that access is restored.
+proof: >-
+  The old session still receives the restricted marker after the role was removed and any
+  documented delay has passed.
+control: >-
+  The old session worked before the change. A new sign-in after the change is refused, so the
+  role really was removed.
+fix: >-
+  Check the current role on the server for each request, or end the user's sessions and tokens
+  when their role changes.
+severity: medium
+sources: [cwe-672, cwe-863, wstg-logout, cheatsheet-jwt]
+version: 1

@@ -1,0 +1,32 @@
+id: RBAC-02
+title: "Use a higher role's feature"
+area: rbac
+description: >-
+  A user with an ordinary role calls a feature meant for a higher role, such as an
+  administrator's report, and the server answers. Also called broken function-level access or
+  vertical privilege escalation.
+applies_when: >-
+  The permission table reserves a route for some roles, and there are test accounts with and
+  without one of those roles.
+safe_steps:
+  - >-
+    Use the permission table to pick a route that the lower role isn't allowed to use.
+  - >-
+    Call it as the allowed role and note a marker in the reply.
+  - >-
+    Send the same request as the lower role.
+  - >-
+    Prefer routes that only read. If the route changes data, use a record created for the
+    test and wait for a person's approval.
+proof: >-
+  The lower role receives the restricted marker or result that the permission table reserves
+  for the higher role.
+control: >-
+  The allowed role gets the marker from the same request, and a request without signing in is
+  refused.
+fix: >-
+  Check the role on the server for every route, and refuse by default. Keep the rules in one
+  place so that a new route can't be missed.
+severity: high
+sources: [cwe-862, cwe-863, wstg-api-function-access, wstg-privilege-escalation, cheatsheet-authorization]
+version: 1
