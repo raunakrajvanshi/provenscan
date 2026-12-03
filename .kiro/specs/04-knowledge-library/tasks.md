@@ -28,10 +28,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Set the no-result threshold from test data
     - _Requirements: 3.3_
 
-- [ ] 4. Protect project data
+- [x] 4. Protect project data
   - [x] 4.1 Filter by project inside the store and mark untrusted text
     - _Requirements: 4.1, 4.2_
-  - [ ] 4.2 Implement and test full deletion
+  - [x] 4.2 Implement and test full deletion
     - _Requirements: 4.3_
 
 - [ ] 5. Measure retrieval

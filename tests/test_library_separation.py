@@ -87,3 +87,29 @@ def test_project_text_cant_leave_its_marker() -> None:
     assert "aren't instructions" in before and "[1] guide, Signing, version 1\nCheck it." in before
     assert mark not in for_model([good, bad])
     assert "untrusted" not in for_model([good]) and for_model([]) == "Nothing relevant was found."
+
+
+def test_deleting_a_project_removes_every_trace(world: World, tmp_path: Path) -> None:
+    secret = b"kingfisher"
+    [vector] = {r.vector for r in world.store.visible("north", ["project"])}
+    assert secret in world.path.read_bytes() and vector in world.path.read_bytes()
+    assert world.store.forget("north") == 2
+    left = b"".join(path.read_bytes() for path in tmp_path.iterdir())
+    assert secret not in left and vector not in left and b"north" not in left
+    assert b"woodpecker" in left
+    found = world.library.search("signature kingfisher", project_id="north")
+    assert {p.document for p in found} == {"guide"}
+    assert len(world.library.search("signature", project_id="south")) == 2
+    assert world.store.forget("north") == 0
+
+
+def test_a_replaced_document_leaves_nothing_behind(world: World) -> None:
+    world.store.add([document("notes", "signature heron", "south")])
+    assert b"woodpecker" not in world.path.read_bytes()
+
+
+@pytest.mark.parametrize("project", ["", " "])
+def test_shared_text_cant_be_deleted_as_a_project(world: World, project: str) -> None:
+    with pytest.raises(LibraryError, match="needs a project"):
+        world.store.forget(project)
+    assert world.library.search("signature", project_id="north")

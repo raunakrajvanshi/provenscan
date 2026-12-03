@@ -41,6 +41,8 @@ def add(modules: Any) -> None:  # noqa: ANN401
     adding.add_argument("--project", required=True)
     adding.add_argument("--file", type=Path, required=True)
     adding.add_argument("--name", help="replaces the document with this name (default: file name)")
+    forgetting = actions.add_parser("forget", help="delete everything kept for a project")
+    forgetting.add_argument("--project", required=True)
     searching = actions.add_parser("search", help="find guidance for a project")
     searching.add_argument("query")
     searching.add_argument("--project", required=True)
@@ -111,6 +113,14 @@ def _add(args: argparse.Namespace) -> int:
     return 0
 
 
+def _forget(args: argparse.Namespace) -> int:
+    from provenscan.library.search import open_store
+
+    removed = open_store(args.db).forget(args.project)
+    print(f"documents deleted for {args.project}: {removed}")
+    return 0
+
+
 def _search(args: argparse.Namespace) -> int:
     from provenscan.library.search import ALL_KINDS, open_library
 
@@ -150,6 +160,7 @@ def run(args: argparse.Namespace) -> int:
         "fetch-model": _fetch_model,
         "build": _build,
         "add": _add,
+        "forget": _forget,
         "search": _search,
         "measure": _measure,
     }

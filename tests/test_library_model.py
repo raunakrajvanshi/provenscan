@@ -29,3 +29,7 @@ def test_build_add_and_search_without_the_network(
     assert "Idle Timeout" in capsys.readouterr().out
     assert main([*db, *question, "--kind", "project"]) == 0
     assert "notes.md | Sign-in" in capsys.readouterr().out
+    assert main([*db, "forget", "--project", "clinic"]) == 0
+    assert "documents deleted for clinic: 1" in capsys.readouterr().out
+    assert main([*db, *question, "--kind", "project"]) == 1
+    assert b"twenty minutes" not in (tmp_path / "library.db").read_bytes()

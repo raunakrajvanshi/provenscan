@@ -64,6 +64,7 @@ class Store:
         with closing(sqlite3.connect(self._path, timeout=5)) as db:
             db.execute("PRAGMA foreign_keys = ON")
             db.execute("PRAGMA secure_delete = ON")  # overwrite removed text with zeros
+            db.execute("PRAGMA temp_store = MEMORY")
             with db:
                 yield db
 
@@ -108,6 +109,16 @@ class Store:
         with self._open() as db:
             db.execute("DELETE FROM documents WHERE project = ''")
             self._add(db, documents, vectors)
+
+    def forget(self, project_id: str) -> int:
+        """Remove a project's text and vectors from the file. Results are never kept anywhere."""
+        if not project_id.strip():
+            raise LibraryError("deleting needs a project")
+        with self._open() as db:
+            removed = db.execute("DELETE FROM documents WHERE project = ?", (project_id.strip(),))
+            db.commit()
+            db.execute("VACUUM")  # rebuild the file, so that no free page holds anything old
+        return removed.rowcount
 
     def visible(self, project_id: str, kinds: Sequence[Kind]) -> list[Row]:
         """Read shared text and this project's text. Other projects' text never leaves here."""
