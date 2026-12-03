@@ -21,7 +21,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.4, 1.3_
 
 - [ ] 3. Build search
-  - [ ] 3.1 Import guides and project documents, split by heading
+  - [x] 3.1 Import guides and project documents, split by heading
     - _Requirements: 3.1_
   - [ ] 3.2 Add keyword search, local embeddings and rank fusion
     - _Requirements: 3.1_
