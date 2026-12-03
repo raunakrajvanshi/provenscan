@@ -20,9 +20,11 @@ from provenscan.gateway import cli as gateway
 from provenscan.gateway.control import ControlError
 from provenscan.gateway.models import Blocked
 from provenscan.gateway.records import LogError
+from provenscan.library import cli as library
+from provenscan.library.catalogue import LibraryError
 from provenscan.sealed import SealError
 
-GATEWAY_ERRORS = (Blocked, ControlError, LogError, SealError)
+MODULE_ERRORS = (Blocked, ControlError, LibraryError, LogError, SealError)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -63,6 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     action("check", "say whether testing is allowed now", changes=False)
     action("history", "list every change", changes=False)
     gateway.add(modules)
+    library.add(modules)
     return parser
 
 
@@ -119,7 +122,8 @@ def _consent(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _consent(args) if args.module == "consent" else gateway.run(args)
-    except (ConsentError, *GATEWAY_ERRORS, sqlite3.Error, OSError, ValidationError) as error:
+        modules = {"consent": _consent, "gateway": gateway.run, "library": library.run}
+        return modules[args.module](args)
+    except (ConsentError, *MODULE_ERRORS, sqlite3.Error, OSError, ValidationError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

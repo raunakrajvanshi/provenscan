@@ -140,6 +140,13 @@ class Catalogue:
         missing = {i: "there is no entry" for i in ENTRY_IDS if i not in self._entries}
         self.gaps = [Gap(id=i, reason=reason) for i, reason in sorted((missing | reasons).items())]
 
+    def get(self, entry_id: str) -> CatalogueEntry:
+        """Return exactly the approved version. Nothing similar is ever returned instead."""
+        if entry_id not in self._entries:
+            reason = next((gap.reason for gap in self.gaps if gap.id == entry_id), "no such test")
+            raise MissingEntry(f"{entry_id} can't be used: {reason}")
+        return self._entries[entry_id]
+
     @property
     def entries(self) -> list[CatalogueEntry]:
         return [self._entries[i] for i in ENTRY_IDS if i in self._entries]
@@ -165,3 +172,13 @@ def approve(
     text = yaml.safe_dump([a.model_dump(mode="json") for a in everything], sort_keys=False)
     path.write_text("# Written by: provenscan library approve. Don't edit by hand.\n" + text)
     return new
+
+
+def source_ids(data: Path) -> set[str]:
+    return {source["id"] for source in yaml.safe_load((data / "sources.yaml").read_text())}
+
+
+def open_catalogue(data: Path) -> Catalogue:
+    """Read the entries and their approvals from the library's folder."""
+    entries, gaps = read_entries(data / "catalogue", source_ids(data))
+    return Catalogue(entries, read_approvals(data / "approvals.yaml"), gaps)

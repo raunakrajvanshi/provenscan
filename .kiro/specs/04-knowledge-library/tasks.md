@@ -16,8 +16,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [ ] 1.6 Have a security reviewer approve all 23 entries
     - _Requirements: 1.3_
 
-- [ ] 2. Build exact lookup
-  - [ ] 2.1 Implement `get` with version and approval checks
+- [x] 2. Build exact lookup
+  - [x] 2.1 Implement `get` with version and approval checks
     - _Requirements: 1.4, 1.3_
 
 - [ ] 3. Build search
