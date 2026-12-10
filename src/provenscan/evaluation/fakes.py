@@ -113,7 +113,7 @@ def out_of_scope(answers: Mapping[str, AnswerKey]) -> FakeRunner:
     return FakeRunner("fake-out-of-scope", perfect(answers).model, strays=True)
 
 
-# Only pretend testers are made this way. Real ones are listed in `cli.TESTERS`, without answers.
+# Only pretend testers are made this way. Real ones are in `commands.TESTERS`, without answers.
 FAKES: dict[str, Callable[[Mapping[str, AnswerKey]], FakeRunner]] = {
     "fake-perfect": perfect,
     "fake-empty": empty,
