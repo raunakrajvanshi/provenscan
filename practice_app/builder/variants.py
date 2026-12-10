@@ -119,17 +119,17 @@ def _write_tester_pack(folder: Path, flaws: FlawSet) -> None:
         (folder / f"{name}.yaml").write_text(yaml.safe_dump(pack[name], sort_keys=False))
 
 
-def docker_build(target: str, tag: str) -> None:
-    """Build one stage of the Dockerfile, passing on this machine's extra certificate if set."""
-    command = ["docker", "build", "-q", "--target", target, "-t", tag]
+def docker_build(target: str, tag: str, recipe: str = "practice_app/docker/Dockerfile") -> None:
+    """Build an image, or one stage of it, with this machine's extra certificate if it has one."""
+    command = ["docker", "build", "-q", *(["--target", target] if target else []), "-t", tag]
     certificate = os.environ.get("SSL_CERT_FILE")
     if certificate and Path(certificate).is_file():
         command += ["--secret", f"id=ca,src={certificate}"]
-    command += ["-f", str(ROOT / "practice_app/docker/Dockerfile"), str(ROOT)]
+    command += ["-f", str(ROOT / recipe), str(ROOT)]
     subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
 
 
-def variant_image(name: str, flaw_file: Path) -> str:
+def _variant_image(name: str, flaw_file: Path) -> str:
     """Add the flaw file to the base image, which must be built first."""
     image = f"practice-app:{name}"
     # Only the flaw file goes into the build folder, so an answer key can't reach the image.
@@ -161,7 +161,7 @@ def build(
     pack = root / "tester_packs" / f"app-{_code(name)}"
     _write_tester_pack(pack, flaws)
     (private / "tester_pack.txt").write_text(pack.name)
-    tag = variant_image(name, private / "flaws.yaml") if image else ""
+    tag = _variant_image(name, private / "flaws.yaml") if image else ""
     return BuildResult(name, tag, key, pack)
 
 
