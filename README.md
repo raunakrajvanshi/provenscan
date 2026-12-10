@@ -1,6 +1,6 @@
 # ProvenScan
 
-ProvenScan is an AI security checker. It tests a project with its owner's consent, proves what it finds and gives a score out of 100. **Four of the 15 modules are built:** 01, the [practice app](practice_app/README.md), 02, [consent](src/provenscan/consent/README.md), 03, the [safety gateway](src/provenscan/gateway/README.md), and 04, the [knowledge library](src/provenscan/library/README.md). The library's 23 tests still need a security reviewer's approval. The other modules are specs only.
+ProvenScan is an AI security checker. It tests a project with its owner's consent, proves what it finds and gives a score out of 100. **Five of the 15 modules are built:** 01, the [practice app](practice_app/README.md), 02, [consent](src/provenscan/consent/README.md), 03, the [safety gateway](src/provenscan/gateway/README.md), 04, the [knowledge library](src/provenscan/library/README.md), and 05, the [evaluation](src/provenscan/evaluation/README.md). The library's 23 tests still need a security reviewer's approval. The other modules are specs only.
 
 The layout follows Kiro specs: one folder per module, each with `requirements.md`, `design.md` and `tasks.md`. As in Kiro's Quick Spec mode, all three files were drafted together. Review a module's files before its code is written.
 
