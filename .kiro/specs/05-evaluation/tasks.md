@@ -15,7 +15,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 2.1, 2.2_
 
 - [ ] 3. Build the runner
-  - [ ] 3.1 Add `AgentRunner`, the fake model and three fake runners
+  - [x] 3.1 Add `AgentRunner`, the fake model and three fake runners
     - _Requirements: 4.3_
   - [ ] 3.2 Add reset, version records and token confirmation
     - _Requirements: 4.1, 4.2_
