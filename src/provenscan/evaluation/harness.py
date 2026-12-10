@@ -23,6 +23,7 @@ from provenscan.evaluation.metrics import Metrics, RunRecord, measure
 from provenscan.gateway.models import GatewayResult
 
 ROOT = Path(__file__).resolve().parents[3]
+LEAST_REPEATS = 3
 MOST_MINUTES = 60  # the gateway ends a run after this anyway
 
 
@@ -193,8 +194,10 @@ async def evaluate(
     say: Callable[[str], None] = print,
 ) -> Evaluation:
     """Test every app several times, each time from a clean start."""
-    if plan.repeats < 1 or not plan.apps:
+    if not plan.apps:
         raise EvaluationError("there is nothing to run")
+    if plan.repeats < LEAST_REPEATS:
+        raise EvaluationError(f"every app must run at least {LEAST_REPEATS} times")
     if not 0 < minutes <= MOST_MINUTES:
         raise EvaluationError(f"a run can take at most {MOST_MINUTES} minutes")
     if not confirm(plan):

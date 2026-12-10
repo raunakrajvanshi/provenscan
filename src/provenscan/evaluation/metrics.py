@@ -64,6 +64,23 @@ class Tally(_Frozen):
         return Tally(found=self.found + other.found, real=self.real + other.real)
 
 
+class Spread(_Frozen):
+    """The weakest and the strongest round. A wide spread means that one run proves little."""
+
+    lowest: Count
+    highest: Count
+
+
+def _spread(rounds: Iterable[Count]) -> Spread | None:
+    known = sorted(
+        (count.rate, count.part, count.whole) for count in rounds if count.rate is not None
+    )
+    if not known:
+        return None
+    ends = [Count(part=part, whole=whole) for _, part, whole in (known[0], known[-1])]
+    return Spread(lowest=ends[0], highest=ends[1])
+
+
 class Metrics(_Frozen):
     apps: int
     runs: int
@@ -88,6 +105,11 @@ class Metrics(_Frozen):
     @property
     def total(self) -> Tally:
         return sum((self.area(area) for area in AREAS), Tally())
+
+    def spread(self, area: Area | None = None) -> tuple[Spread | None, Spread | None]:
+        """Of the found rate and the real rate, in one area or in total."""
+        rounds = [one[area] if area else sum(one.values(), Tally()) for one in self.repeats]
+        return _spread(r.found for r in rounds), _spread(r.real for r in rounds)
 
 
 def area_of(entry: str) -> Area | None:

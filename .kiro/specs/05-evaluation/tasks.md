@@ -14,12 +14,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.2 Implement overall and per-area metrics with counts
     - _Requirements: 2.1, 2.2_
 
-- [ ] 3. Build the runner
+- [x] 3. Build the runner
   - [x] 3.1 Add `AgentRunner`, the fake model and three fake runners
     - _Requirements: 4.3_
   - [x] 3.2 Add reset, version records and token confirmation
     - _Requirements: 4.1, 4.2_
-  - [ ] 3.3 Add repeated runs and spread
+  - [x] 3.3 Add repeated runs and spread
     - _Requirements: 2.3_
 
 - [ ] 4. Build the gate
