@@ -21,6 +21,9 @@ provenscan = "provenscan.cli:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+dev-mode-dirs = ["src", "."] # the exam uses practice_app, which is never packaged
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/provenscan"]
 

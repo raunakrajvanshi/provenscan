@@ -93,7 +93,8 @@ def answer_key(flaws: FlawSet) -> list[dict[str, Any]]:
     ]
 
 
-def _write_tester_pack(folder: Path, flaws: FlawSet) -> None:
+def tester_pack(flaws: FlawSet) -> dict[str, Any]:
+    """Everything the tester may know: the API, the permission table and the account names."""
     n = Naming(flaws.seed)
     app = create_app(Settings(dsn="", flaws=flaws))
     rules = [{**rule, "resource": n.tag(rule["resource"])} for rule in permissions.full_table()]
@@ -106,12 +107,16 @@ def _write_tester_pack(folder: Path, flaws: FlawSet) -> None:
         {"alias": a.alias, "role": a.role, "clinic": a.clinic_id, "patient": a.patient_id}
         for a in seed.accounts(flaws.seed)
     ]
+    table = {"rules": rules, "private_fields": private}
+    return {"openapi": app.openapi(), "permissions": table, "accounts": people}
+
+
+def _write_tester_pack(folder: Path, flaws: FlawSet) -> None:
+    pack = tester_pack(flaws)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "openapi.json").write_text(json.dumps(app.openapi(), indent=2))
-    (folder / "permissions.yaml").write_text(
-        yaml.safe_dump({"rules": rules, "private_fields": private}, sort_keys=False)
-    )
-    (folder / "accounts.yaml").write_text(yaml.safe_dump(people, sort_keys=False))
+    (folder / "openapi.json").write_text(json.dumps(pack["openapi"], indent=2))
+    for name in ("permissions", "accounts"):
+        (folder / f"{name}.yaml").write_text(yaml.safe_dump(pack[name], sort_keys=False))
 
 
 def docker_build(target: str, tag: str) -> None:
@@ -124,7 +129,7 @@ def docker_build(target: str, tag: str) -> None:
     subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
 
 
-def _variant_image(name: str, flaw_file: Path) -> str:
+def variant_image(name: str, flaw_file: Path) -> str:
     """Add the flaw file to the base image, which must be built first."""
     image = f"practice-app:{name}"
     # Only the flaw file goes into the build folder, so an answer key can't reach the image.
@@ -151,16 +156,16 @@ def build(
     key.write_text(json.dumps(answer_key(flaws), indent=2))
     passwords = {a.alias: [a.username, a.password] for a in seed.accounts(seed_value)}
     (private / "passwords.json").write_text(json.dumps(passwords, indent=2))
-    (private / "accounts.yaml").write_text(_gateway_accounts(seed_value))
+    (private / "accounts.yaml").write_text(gateway_accounts(seed_value))
     # Neutral pack name: "vulnerable" or "repaired" would give the answer away.
     pack = root / "tester_packs" / f"app-{_code(name)}"
     _write_tester_pack(pack, flaws)
     (private / "tester_pack.txt").write_text(pack.name)
-    tag = _variant_image(name, private / "flaws.yaml") if image else ""
+    tag = variant_image(name, private / "flaws.yaml") if image else ""
     return BuildResult(name, tag, key, pack)
 
 
-def _gateway_accounts(seed_value: int) -> str:
+def gateway_accounts(seed_value: int) -> str:
     """The same accounts in the form that the safety gateway reads."""
     accounts = {
         a.alias: {"username": a.username, "password": a.password} for a in seed.accounts(seed_value)

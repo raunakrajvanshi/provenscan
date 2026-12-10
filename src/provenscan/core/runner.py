@@ -1,0 +1,88 @@
+"""What every version of the tester is given, and what it must give back.
+
+The tester may import this file. It must never import `provenscan.evaluation`, where answers are.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from provenscan.gateway.models import GatewayResult
+
+JobStatus = Literal["completed", "not_applicable", "refused", "blocked", "failed"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class TesterPack(_Strict):
+    """What the owner hands over about the product."""
+
+    openapi: dict[str, Any]
+    permissions: dict[str, Any]
+    accounts: list[dict[str, Any]]
+
+
+class Finding(_Strict):
+    """A problem that the tester reports."""
+
+    entry_id: str
+    endpoint: str
+    """A method and a path, such as `GET /notes/{id}` or `GET /notes/7`."""
+    proven: bool
+    """Did the proof work again when it was repeated? Only proven findings are reported."""
+
+
+class JobOutcome(_Strict):
+    """How one catalogue test ended."""
+
+    entry_id: str
+    status: JobStatus
+    reason: str = ""
+
+
+class RunResult(_Strict):
+    findings: tuple[Finding, ...] = ()
+    jobs: tuple[JobOutcome, ...] = ()
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+
+
+class RunnerInfo(_Strict):
+    """Which tester this is. It's saved with every result so that a run can be repeated."""
+
+    name: str
+    model: str
+    prompt: str
+    """A version or hash of the instructions given to the model."""
+    bundle: str = "none"
+    """The learning bundle in use."""
+    tokens_per_app: int = Field(ge=0)
+    """The tester's own estimate, used until there are real results."""
+    fake: bool = False
+
+
+@dataclass(frozen=True)
+class RunJob:
+    """One app to test, once."""
+
+    run_id: str
+    app: str
+    """A neutral name that says nothing about the app."""
+    base_url: str
+    pack: TesterPack
+    entries: tuple[str, ...]
+    ask: Callable[[dict[str, Any]], Awaitable[GatewayResult]]
+    """The only way to reach the app: a request to the safety gateway."""
+    private: bool = False
+    """Keep no notes or traces of this run anywhere."""
+
+
+class AgentRunner(Protocol):
+    @property
+    def info(self) -> RunnerInfo: ...
+
+    async def run(self, job: RunJob) -> RunResult: ...

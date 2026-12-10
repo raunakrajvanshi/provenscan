@@ -1,0 +1,9 @@
+# The two open test sets. Their seeds are public, so anyone can work out their answers.
+# The third set, the holdout, has secret seeds: see holdout.py.
+# In each set, every test has at least one app with the loophole and one without it.
+development:
+  mixed: [113, 114, 115, 116, 117, 118]
+  repaired: [191, 192]
+validation:
+  mixed: [1521, 1522, 1523, 1524]
+  repaired: [291, 292]

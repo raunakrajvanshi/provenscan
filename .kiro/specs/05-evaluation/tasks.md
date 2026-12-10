@@ -3,7 +3,7 @@
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
 - [ ] 1. Prepare the test sets
-  - [ ] 1.1 Build development, validation and holdout variants with repaired apps
+  - [x] 1.1 Build development, validation and holdout variants with repaired apps
     - _Requirements: 1.1, 1.2_
   - [ ] 1.2 Lock down holdout access and count its uses
     - _Requirements: 1.3, 1.4_
