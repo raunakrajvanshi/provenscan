@@ -1,7 +1,8 @@
 """The three sets of apps: separate, balanced and with repaired apps in each."""
 
 import json
-import random
+import re
+from dataclasses import replace
 
 import pytest
 from pydantic import ValidationError
@@ -55,15 +56,21 @@ def test_the_key_matches_the_practice_app() -> None:
         assert all(e in app.key.routes for p in app.key.planted for e in p.endpoints)
 
 
-def test_the_tester_learns_nothing_from_its_pack_or_the_name() -> None:
+def test_the_tester_learns_nothing_from_its_pack() -> None:
     for app in load("development", SEEDS["development"]):
-        seen = json.dumps(app.pack.model_dump()) + app.code
+        seen = json.dumps(app.pack.model_dump())
         assert str(app.flaws.seed) not in seen and "repaired" not in seen
         assert not any(entry in seen for entry in ENTRY_IDS)
-        assert str(app.flaws.seed) not in repr(app) and "RBAC" not in repr(app)
+        plain = repr(replace(app, code=""))  # a random code can contain any digits by chance
+        assert str(app.flaws.seed) not in plain and "RBAC" not in plain
+
+
+def test_the_name_that_the_tester_sees_is_random_each_time() -> None:
+    codes = [app.code for _ in range(2) for app in load("development", SEEDS["development"])]
+    assert len(set(codes)) == len(codes) == 16
+    assert all(re.fullmatch("[0-9a-f]{8}", code) for code in codes)
 
 
 def test_versions_change_with_the_flaws() -> None:
     apps = load("development", SEEDS["development"])
     assert len({app_version(app) for app in apps}) == len(apps)
-    assert random.choice(apps).code != random.choice(load("development", SEEDS["development"])).code

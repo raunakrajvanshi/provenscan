@@ -174,7 +174,7 @@ def test_the_tester_gets_no_label_seed_or_answer(bench: LocalBench) -> None:
     for job in jobs:
         shown = repr(job)
         assert "development" not in shown and "repaired" not in shown and "planted" not in shown
-        assert not any(str(app.flaws.seed) in job.app for app in using.apps)
+        assert re.fullmatch("[0-9a-f]{8}", job.app)
         assert not job.private
     go(Odd(look), bench, replace(using, set_name="holdout"))
     assert jobs[-1].private
