@@ -8,10 +8,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 1.2 Lock down holdout access and count its uses
     - _Requirements: 1.3, 1.4_
 
-- [ ] 2. Build scoring for the tester
+- [x] 2. Build scoring for the tester
   - [x] 2.1 Implement matching by entry and endpoint
     - _Requirements: 2.4_
-  - [ ] 2.2 Implement overall and per-area metrics with counts
+  - [x] 2.2 Implement overall and per-area metrics with counts
     - _Requirements: 2.1, 2.2_
 
 - [ ] 3. Build the runner
