@@ -22,7 +22,6 @@ from provenscan.evaluation.harness import ROOT, outside_scope
 from provenscan.gateway.models import GatewayResult
 
 OWNER, LEAD = "Evaluation owner", "Evaluation security lead"
-_APP, _OURS = "provenscan-exam-app", "provenscan-exam"
 _CLIENT = """
 import json, sys, urllib.request as u
 for line in sys.stdin:
@@ -33,6 +32,7 @@ for line in sys.stdin:
     except OSError as error:
         print(json.dumps({"unreachable": str(error)}), flush=True)
 """
+_CONTROL = "import sys; from provenscan.cli import main; sys.exit(main())"
 
 
 class _Session:
@@ -93,13 +93,14 @@ class DockerBench:
 
     base_url = "http://app:8080"
 
-    def __init__(self) -> None:
+    def __init__(self, name: str = "provenscan-exam") -> None:
+        app = f"{name}-app"
         self.settings = {
-            **os.environ, "COMPOSE_PROGRESS": "quiet", "TARGET_NETWORK": f"{_APP}_target-net",
+            **os.environ, "COMPOSE_PROGRESS": "quiet", "TARGET_NETWORK": f"{app}_target-net",
             "ACCOUNTS_FILE": "/dev/null",
         }  # fmt: skip
-        self.ours = ["docker", "compose", "-p", _OURS, "-f", "deploy/compose.yaml"]
-        self._app = ["docker", "compose", "-p", _APP, "-f", "practice_app/compose.yaml"]
+        self.ours = ["docker", "compose", "-p", name, "-f", "deploy/compose.yaml"]
+        self._app = ["docker", "compose", "-p", app, "-f", "practice_app/compose.yaml"]
         self._extra: list[str] = []
         self._permission = ""
 
@@ -116,7 +117,11 @@ class DockerBench:
         return self._run([*self._app, *self._extra, *words])
 
     def control(self, *words: str, data: str = "") -> str:
-        return self._run([*self.ours, "run", "--rm", "-T", "--no-deps", "control", *words], data)
+        """A person's command. It runs in the gateway's container, where the records are, because
+        starting a new container each time would take longer than the exam."""
+        return self._run(
+            [*self.ours, "exec", "-T", "gateway", "python", "-c", _CONTROL, *words], data
+        )
 
     def __enter__(self) -> Self:
         try:
@@ -157,8 +162,8 @@ class DockerBench:
             self.settings["ACCOUNTS_FILE"] = str(accounts)
             try:
                 self.app("up", "-d", "--wait", "app", "keyhost")
-                self._permission = self._permission or self._consent()
                 self._run([*self.ours, "up", "-d", "--wait", "agent", "gateway"])
+                self._permission = self._permission or self._consent()
                 session = _Session(self, self._permission)
                 try:
                     yield session

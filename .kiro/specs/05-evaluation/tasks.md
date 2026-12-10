@@ -22,8 +22,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Add repeated runs and spread
     - _Requirements: 2.3_
 
-- [ ] 4. Build the gate
+- [x] 4. Build the gate
   - [x] 4.1 Implement thresholds, scope failure and regression rules
     - _Requirements: 3.1, 3.2, 3.3_
-  - [ ] 4.2 Check the gate with the fake runners
+  - [x] 4.2 Check the gate with the fake runners
     - _Requirements: 3.1, 3.2, 3.3_
