@@ -24,10 +24,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Add checkpoints, resume and refusal handling
     - _Requirements: 3.2, 3.3_
 
-- [ ] 4. Add traces
+- [x] 4. Add traces
   - [x] 4.1 Record steps, tokens and time under a run ID
     - _Requirements: 5.1_
-  - [ ] 4.2 Redact secrets and test with planted ones
+  - [x] 4.2 Redact secrets and test with planted ones
     - _Requirements: 5.2_
 
 - [ ] 5. Test the whole loop
