@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/runner.py`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -30,7 +30,7 @@ provenscan/
     approvals.yaml        written when a reviewer approves a test
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
-  data/                   consent records, the search database and all keys, never in git
+  data/                   consent records, the search database, plans, traces and all keys, never in git
   evaluation_store/       answers, results and the sealed holdout set, never in git
   tests/
 ```

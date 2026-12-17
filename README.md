@@ -1,6 +1,6 @@
 # ProvenScan
 
-ProvenScan is an AI security checker. It tests a project with its owner's consent, proves what it finds and gives a score out of 100. **Five of the 15 modules are built:** 01, the [practice app](practice_app/README.md), 02, [consent](src/provenscan/consent/README.md), 03, the [safety gateway](src/provenscan/gateway/README.md), 04, the [knowledge library](src/provenscan/library/README.md), and 05, the [evaluation](src/provenscan/evaluation/README.md). The library's 23 tests still need a security reviewer's approval. The other modules are specs only.
+ProvenScan is an AI security checker. It tests a project with its owner's consent, proves what it finds and gives a score out of 100. **Six of the 15 modules are built:** 01, the [practice app](practice_app/README.md), 02, [consent](src/provenscan/consent/README.md), 03, the [safety gateway](src/provenscan/gateway/README.md), 04, the [knowledge library](src/provenscan/library/README.md), 05, the [evaluation](src/provenscan/evaluation/README.md), and 06, the [AI tester](src/provenscan/core/README.md). The tester has worked with a scripted model only. A run with the real one needs a security reviewer's approval of the library's 23 tests, and access to the AI provider. The other modules are specs only.
 
 The layout follows Kiro specs: one folder per module, each with `requirements.md`, `design.md` and `tasks.md`. As in Kiro's Quick Spec mode, all three files were drafted together. Review a module's files before its code is written.
 
@@ -38,7 +38,7 @@ Option 1 is complete after stage 4, and Option 2 after stage 5.
 | Decision | Who | Blocks |
 |---|---|---|
 | Will the AI model do this kind of testing? | Yes. The early check says [go](reports/model-check.md), reviewed by the project lead | 05 onwards |
-| How will ProvenScan access the AI model? The early check used a signed-in Claude Code. LangChain needs API access | Project lead | 06 |
-| Are the 23 written tests safe and correct? Read each with `provenscan library show`, then approve it | Security reviewer | 06 |
+| How will ProvenScan access the AI model? The early check used a signed-in Claude Code. LangChain needs API access, and the model's provider keeps the data for 30 days | Project lead | 06's last task, 07 onwards |
+| Are the 23 written tests safe and correct? Read each with `provenscan library show`, then approve it | Security reviewer | 06's last task, 07 onwards |
 | Are the weights, limits and severities right? | Security team | 11 |
 | Can project data and code go to the AI provider? | Security and legal | 13 and the pilot |

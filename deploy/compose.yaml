@@ -19,7 +19,8 @@ x-locked-down: &locked-down
   init: true
 
 services:
-  # Placeholder until module 06 adds the real tester. It has no data volume and no passwords.
+  # A placeholder: the tester still runs outside, and only its requests pass through here. It moves
+  # in before the pilot. This container has no data volume and no passwords.
   agent:
     <<: *locked-down
     networks: [agent-net]

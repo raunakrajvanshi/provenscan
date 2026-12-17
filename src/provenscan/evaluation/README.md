@@ -21,7 +21,9 @@ uv run provenscan evaluation gate --runner NAME --by "Your Name"       # a relea
 ```
 Before anything starts, `run` and `gate` show the expected number of tokens and ask. `--yes` agrees in advance.
 
-**There is no real tester yet.** Module 06 adds the first one. Until then, `run` works with three pretend testers, and `gate` refuses them because they are handed the answers:
+The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. It **can't pass the gate yet**: it only reports, and the code that proves its reports comes with modules 07 to 10. Unproven findings don't count here.
+
+Three pretend testers check the exam itself. `gate` refuses them, because they are handed the answers:
 
 | Tester | What it does | What the gate says |
 |---|---|---|
