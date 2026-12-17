@@ -30,11 +30,13 @@ packages = ["src/provenscan"]
 [dependency-groups]
 dev = ["hypothesis>=6", "pyright>=1.1.400", "pytest>=8", "ruff>=0.12", "types-pyyaml>=6"]
 model = ["anthropic>=2"]
+# Only where the tester runs. `core` never imports these.
+tester = ["langchain>=1.7", "langchain-anthropic>=1.9"]
 # Only where search runs. The gateway and the practice app never install these.
 library = ["numpy>=2", "sentence-transformers>=6"]
 
 [tool.uv]
-default-groups = ["dev", "library", "model"]
+default-groups = ["dev", "library", "model", "tester"]
 
 [tool.ruff]
 line-length = 100

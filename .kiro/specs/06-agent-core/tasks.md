@@ -17,7 +17,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 2.2_
 
 - [ ] 3. Build the LangChain runner
-  - [ ] 3.1 Implement `AgentRunner` with `create_agent`
+  - [x] 3.1 Implement `AgentRunner` with `create_agent`
     - _Requirements: 4.2_
   - [ ] 3.2 Add limits and keep evidence when they are reached
     - _Requirements: 3.1, 3.4_
