@@ -13,9 +13,19 @@ from provenscan.evaluation.gate import GateDecision, decide, gate
 from provenscan.evaluation.harness import Bench, Plan, evaluate, expected_tokens, save, saved
 from provenscan.evaluation.holdout import MOST_USES, Holdout
 from provenscan.evaluation.report import describe, totals
+from provenscan.runners import ready
 
-TESTERS: dict[str, Callable[[], AgentRunner]] = {}
-"""The real testers, which never get the answers. Module 06 adds the first one."""
+
+def _langchain() -> AgentRunner:
+    if missing := ready.missing():
+        raise EvaluationError(f"the tester isn't ready: {'; '.join(missing)}")
+    from provenscan.runners.langchain_runner import open_runner
+
+    return open_runner(ready.library(), ready.search(), ready.data())
+
+
+TESTERS: dict[str, Callable[[], AgentRunner]] = {"langchain": _langchain}
+"""The real testers, which never get the answers."""
 
 
 def _tester(name: str, apps: Sequence[KnownApp] = ()) -> AgentRunner:

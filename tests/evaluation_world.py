@@ -29,6 +29,7 @@ def _reply(*_: object) -> Reply:
 
 class LocalBench:
     base_url = "http://app:8080"
+    off_limits = ("/private",)
 
     def __init__(self, folder: Path) -> None:
         self.events: list[str] = []

@@ -92,6 +92,7 @@ class DockerBench:
     """Uses its own project names, so it never touches real records or another practice app."""
 
     base_url = "http://app:8080"
+    off_limits = ("/health",)
 
     def __init__(self, name: str = "provenscan-exam") -> None:
         app = f"{name}-app"
@@ -178,7 +179,8 @@ class DockerBench:
         now = datetime.now(UTC)
         details = {
             "project": "Practice app exam", "owner": OWNER, "option": "product_docs",
-            "client_owned": False, "areas": ["rbac", "sqli", "jwt"], "off_limits": ["/health"],
+            "client_owned": False, "areas": ["rbac", "sqli", "jwt"],
+            "off_limits": list(self.off_limits),
             "targets": [{"scheme": "http", "host": "app", "port": 8080, "path_prefix": "/",
                          "environment": "test"}],
             "emergency_contact": "the person who started the exam",

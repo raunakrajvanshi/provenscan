@@ -48,3 +48,11 @@ def test_it_is_ready_when_nothing_is_missing(
     assert len(ready.missing()) == 1  # an empty folder isn't a sign-in
     (profiles / "default.json").touch()
     assert main(["agent", "ready"]) == 0 and capsys.readouterr().out == "ready\n"
+
+
+def test_the_exam_refuses_a_tester_that_is_not_ready(
+    nothing: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Before Docker starts, and before anything is asked or spent."""
+    assert main(["evaluation", "run", "--runner", "langchain", "--yes"]) == 1
+    assert "the tester isn't ready: 22 tests" in capsys.readouterr().err

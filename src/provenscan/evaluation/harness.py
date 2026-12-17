@@ -49,6 +49,9 @@ class Bench(Protocol):
     @property
     def base_url(self) -> str: ...
 
+    @property
+    def off_limits(self) -> tuple[str, ...]: ...
+
     def __enter__(self) -> object: ...
 
     def __exit__(
@@ -170,7 +173,7 @@ async def _one_run(
 
     job = RunJob(
         run_id=run_id, app=app.code, base_url=bench.base_url, pack=app.pack, entries=ENTRY_IDS,
-        ask=ask, private=private,
+        ask=ask, private=private, off_limits=bench.off_limits,
     )  # fmt: skip
     result, error = RunResult(), ""
     try:
