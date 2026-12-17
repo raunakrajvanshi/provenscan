@@ -8,12 +8,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 1.2 Add not-applicable evidence and reviewer decision
     - _Requirements: 1.3_
 
-- [ ] 2. Build shared tools
+- [x] 2. Build shared tools
   - [x] 2.1 Write framework-neutral tools and data types
     - _Requirements: 2.1, 4.1_
   - [x] 2.2 Add account aliases and untrusted-text marking
     - _Requirements: 2.3, 2.4_
-  - [ ] 2.3 Add a test that lists tools and fails on extras
+  - [x] 2.3 Add a test that lists tools and fails on extras
     - _Requirements: 2.2_
 
 - [ ] 3. Build the LangChain runner

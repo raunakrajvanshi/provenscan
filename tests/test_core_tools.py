@@ -11,7 +11,7 @@ import pytest
 
 from provenscan.core import prompts
 from provenscan.core.runner import RunResult
-from provenscan.core.tools import ToolFault, address
+from provenscan.core.tools import OFFERED, ToolFault, address
 from provenscan.gateway.sender import Reply
 from tests.agent_world import AgentWorld, finish, get, last_result, says
 
@@ -35,6 +35,21 @@ def results(world: AgentWorld, *calls: tuple[str, dict[str, Any]]) -> list[str]:
 
 
 # Which tools there are
+
+
+def test_the_ai_is_offered_exactly_the_agreed_tools(world: AgentWorld) -> None:
+    """Fails if anybody, or a framework's defaults, adds a tool."""
+    assert set(OFFERED) == ALLOWED
+    world.go()
+    assert world.model.offered
+    for tools in world.model.offered:
+        assert {tool.name for tool in tools} == ALLOWED and len(tools) == len(ALLOWED)
+
+
+def test_an_invented_tool_does_nothing(world: AgentWorld) -> None:
+    [first, *_] = results(world, ("run_shell", {"command": "ls"}), get())
+    assert "run_shell" in first and "not a valid tool" in first
+    assert world.arrived == ["GET /notes/1"]
 
 
 def test_core_does_not_depend_on_a_framework() -> None:
