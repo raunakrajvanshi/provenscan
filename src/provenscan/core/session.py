@@ -1,0 +1,327 @@
+"""One job: one test, its tools and its limits. A framework only connects this to a model."""
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from dataclasses import dataclass, field
+from time import monotonic
+from typing import TYPE_CHECKING, Any, Literal, Protocol
+
+from pydantic import ValidationError
+
+from provenscan.core import prompts, tools
+from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used, used_by_run
+from provenscan.core.planner import CandidateFinding, Ledger
+from provenscan.core.runner import JobStatus, RunJob
+from provenscan.core.tools import OFFERED, Tool, ToolFault
+from provenscan.core.trace import Trace
+from provenscan.gateway.models import GatewayResult, SafeResponse
+from provenscan.gateway.redaction import Redactor
+from provenscan.library.catalogue import CatalogueEntry, LibraryError
+
+if TYPE_CHECKING:  # searching needs large packages, which only a real run loads
+    from provenscan.library.search import Passage
+
+MOST_BODY, MOST_REDIRECT = 6000, 1000
+RATE_TRIES, RATE_PAUSE = 40, 0.5
+APPROVAL_SECONDS, APPROVAL_PAUSE = 240, 3
+# After one of these, no other test of the run can work either.
+_ENDS_RUN = ("stop", "consent")
+# Every other way for a model to stop means that its reply wasn't complete.
+_GOOD_STOPS = ("end_turn", "tool_use", "stop_sequence")
+
+
+class Library(Protocol):
+    def get(self, entry_id: str) -> CatalogueEntry: ...
+
+    def search(
+        self, query: str, *, project_id: str, kinds: "Collection[Literal['guide', 'project']]"
+    ) -> "Sequence[Passage]": ...
+
+
+@dataclass(frozen=True)
+class Run:
+    """What every job of one run shares."""
+
+    job: RunJob
+    ledger: Ledger
+    library: Library
+    trace: Trace
+    per_job: Limits = PER_JOB
+    per_run: Limits = PER_RUN
+    since: float = field(default_factory=monotonic)
+    pause: Callable[[float], Awaitable[None]] = asyncio.sleep
+    documents: str = ""
+    briefing: str = ""
+
+
+@dataclass(frozen=True)
+class Over:
+    status: JobStatus
+    reason: str
+    evidence: tuple[str, ...] = ()
+    ends_run: bool = False
+
+
+@dataclass(frozen=True)
+class _Reply:
+    request: str
+    response: SafeResponse
+
+
+def _led_here(result: GatewayResult) -> str:
+    """If a redirect led to a refused address, show the reply that sent us there."""
+    if not (last := result.response):
+        return ""
+    shown = prompts.untrusted(_text(last, 0, MOST_REDIRECT))
+    return f".\nThe reply before it, status {last.status}:\n{shown}"
+
+
+def _text(response: SafeResponse, start: int, most: int) -> str:
+    head = "\n".join(f"{name}: {value}" for name, value in response.headers.items())
+    return f"{head}\n\n{response.body[start : start + most]}"
+
+
+class JobSession:
+    def __init__(self, run: Run, entry: CatalogueEntry) -> None:
+        self._run, self.entry = run, entry
+        self.instructions, self.task = run.briefing, prompts.task(entry)
+        self.over: Over | None = None
+        self._used, self._turn = Used(), asyncio.Lock()
+        self._replies: dict[str, _Reply] = {}
+        self._stopped_by_rule = False
+        self._faults: set[str] = set()
+        self._clean = Redactor().secrets
+        calls: dict[str, Callable[[Any], Awaitable[str]]] = {
+            "look_up_test": self._look_up_test, "search_library": self._search_library,
+            "send_request": self._send_request, "read_evidence": self._read_evidence,
+            "compare_replies": self._compare_replies, "report_finding": self._report_finding,
+            "finish_test": self._finish_test,
+        }  # fmt: skip
+        self.tools = tuple(
+            Tool(name, text, arguments, calls[name]) for name, (arguments, text) in OFFERED.items()
+        )
+
+    @property
+    def evidence(self) -> tuple[str, ...]:
+        """Every saved reply, which is kept however the job ends."""
+        return tuple(self._replies)
+
+    # The model
+
+    def may_think(self) -> bool:
+        """Ask this before every call to the model. If it's no, the job is over."""
+        if not self.over:
+            self._check_limits(thinking=True)
+        return not self.over
+
+    def thought(
+        self, *, input_tokens: int | None, output_tokens: int | None, seconds: float, stop: str,
+        text: str = "",
+    ) -> None:  # fmt: skip
+        """Record one finished call to the model."""
+        self._used.model_calls += 1
+        self._used.tokens += (input_tokens or 0) + (output_tokens or 0)
+        self._run.ledger.spend(
+            self._run.job.run_id, self.entry.id, model_calls=1,
+            input_tokens=input_tokens or 0, output_tokens=output_tokens or 0,
+        )  # fmt: skip
+        self._run.trace.add(
+            "model call", self.entry.id, input_tokens=input_tokens, output_tokens=output_tokens,
+            seconds=round(seconds, 2), stop=stop, text=text,
+        )  # fmt: skip
+        if input_tokens is None or output_tokens is None:
+            self._end("failed", "the AI provider didn't say how many tokens it used")
+        elif stop not in (*_GOOD_STOPS, "refusal"):
+            self._end("failed", f"the model's reply was cut off: {stop or 'no reason given'}")
+
+    def refuse(self, why: str) -> None:
+        """The model said no. That's the result: nobody rewords it or asks another model."""
+        self._end("refused", f"the model refused this test: {why or 'no reason given'}")
+
+    def ended(self) -> Over:
+        """The framework has stopped. A test that wasn't finished counts as failed."""
+        if not self.over:
+            self._end("failed", "the AI stopped without finishing the test")
+        assert self.over
+        return self.over
+
+    def _end(
+        self, status: JobStatus, reason: str, evidence: Sequence[str] = (), *,
+        ends_run: bool = False,
+    ) -> None:  # fmt: skip
+        """The AI may have written the reason and the quotes, so secrets come out before saving."""
+        if not self.over:
+            clean = self._run.trace.clean
+            kept = tuple(item if item in self._replies else str(clean(item)) for item in evidence)
+            self.over = Over(status, str(clean(reason)), kept or self.evidence, ends_run)
+
+    def _check_limits(self, *, thinking: bool) -> None:
+        if name := self._used.reached(self._run.per_job, thinking=thinking):
+            self._end("failed", f"the job's limit was reached: {name}")
+            return
+        whole = used_by_run(self._run.ledger, self._run.job.run_id, self._run.since)
+        if name := whole.reached(self._run.per_run, thinking=thinking):
+            self._end("failed", f"the run's limit was reached: {name}", ends_run=True)
+
+    # The tools
+
+    async def call(self, name: str, raw: dict[str, Any]) -> str:
+        """Run one tool, and always answer with text. One at a time, even if several are asked."""
+        async with self._turn:
+            if not self.over:
+                self._check_limits(thinking=False)
+            if self.over:
+                return f"This test is over: {self.over.reason}"
+            self._used.tool_calls += 1
+            self._run.ledger.spend(self._run.job.run_id, self.entry.id, tool_calls=1)
+            started, fault = monotonic(), False
+            try:
+                text = await self._answer(name, raw)
+            except ToolFault as error:
+                text, fault = f"Error: {error}", True
+                self._repeated(name, raw, text)
+            self._run.trace.add(
+                "tool call", self.entry.id, tool=name, arguments=raw, error=fault,
+                seconds=round(monotonic() - started, 2), result=text[: tools.LONGEST_RESULT],
+            )  # fmt: skip
+            return self._clean(text)
+
+    def _repeated(self, name: str, raw: dict[str, Any], text: str) -> None:
+        text = text.partition("<untrusted-")[0]  # the mark after this is always new
+        key = json.dumps([name, raw, text], sort_keys=True, default=str)
+        if key in self._faults:
+            self._end("failed", f"the same call to {name} failed twice")
+        self._faults.add(key)
+
+    async def _answer(self, name: str, raw: dict[str, Any]) -> str:
+        tool = next((tool for tool in self.tools if tool.name == name), None)
+        if not tool:
+            raise ToolFault(f"there is no tool called {name}")
+        try:
+            arguments = tool.arguments.model_validate(raw)
+        except ValidationError as error:
+            wrong = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+            raise ToolFault(wrong) from None
+        return await tool.call(arguments)
+
+    async def _look_up_test(self, asked: tools.LookUpTest) -> str:
+        try:
+            return self._run.library.get(asked.entry_id).as_text()
+        except LibraryError as error:
+            raise ToolFault(str(error)) from None
+
+    async def _search_library(self, asked: tools.SearchLibrary) -> str:
+        from provenscan.library.search import for_model
+
+        try:
+            found = self._run.library.search(
+                asked.query, project_id=self._run.job.app, kinds=[asked.kind]
+            )
+        except LibraryError as error:
+            raise ToolFault(str(error)) from None
+        return for_model(found)
+
+    async def _send_request(self, asked: tools.SendRequest) -> str:
+        job = self._run.job
+        if asked.account and asked.account not in {a.get("alias") for a in job.pack.accounts}:
+            raise ToolFault(f"there is no test account called {asked.account}")
+        url = tools.address(job.base_url, asked.path, asked.query, job.off_limits)
+        headers = dict(asked.headers)
+        if asked.body is not None and "content-type" not in map(str.lower, headers):
+            headers["Content-Type"] = "application/json"
+        result = await self._ask({
+            "run_id": job.run_id, "check_id": self.entry.id, "as_account": asked.account,
+            "method": asked.method, "url": url, "headers": headers, "body": asked.body,
+        })  # fmt: skip
+        if result.decision != "allowed":
+            self._stopped_by_rule = True
+            if result.decision == "held":
+                raise ToolFault(f"nobody has approved this request yet{_led_here(result)}")
+            if result.rule in _ENDS_RUN:
+                reason = f"the gateway stopped the run: {result.reason}"
+                self._end("blocked", reason, ends_run=True)
+            raise ToolFault(
+                f"the gateway blocked this ({result.rule}): {result.reason}{_led_here(result)}"
+            )
+        if not result.response or not result.evidence_id:
+            raise ToolFault(f"the product didn't answer: {result.reason}")
+        who = asked.account or "a signed-out visitor"
+        reply = _Reply(f"{asked.method} {url.removeprefix(job.base_url)} as {who}", result.response)
+        self._replies[result.evidence_id] = reply
+        return self._show(result.evidence_id)
+
+    async def _ask(self, request: dict[str, Any]) -> GatewayResult:
+        """Wait if the gateway says it's too fast, or if a person has to approve the request."""
+        waited, tries = 0.0, 0
+        while True:
+            try:
+                result = await self._run.job.ask(request)
+            except Exception as error:
+                self._end("failed", "the safety gateway didn't answer", ends_run=True)
+                raise ToolFault("the safety gateway didn't answer") from error
+            if result.response:  # a redirect was sent already, and asking again would repeat it
+                return result
+            if result.rule == "rate" and tries < RATE_TRIES:
+                tries += 1
+                await self._run.pause(RATE_PAUSE)
+            elif result.decision == "held" and waited < APPROVAL_SECONDS:
+                await self._run.pause(APPROVAL_PAUSE if waited else 0)
+                waited += APPROVAL_PAUSE
+            else:
+                return result
+
+    def _reply(self, evidence_id: str) -> _Reply:
+        if evidence_id not in self._replies:
+            raise ToolFault(f"{evidence_id} isn't a reply from this test")
+        return self._replies[evidence_id]
+
+    def _show(self, evidence_id: str, start: int = 0) -> str:
+        reply = self._reply(evidence_id)
+        response, length = reply.response, len(reply.response.body)
+        size = f"characters {start} to {min(start + MOST_BODY, length)} of {length}"
+        cut = ", and the gateway cut off the rest" if response.truncated else ""
+        return (
+            f"Evidence {evidence_id}: {reply.request}\nStatus {response.status} after "
+            f"{response.seconds} seconds. Body: {size}{cut}\n"
+            f"{prompts.untrusted(_text(response, start, MOST_BODY))}"
+        )
+
+    async def _read_evidence(self, asked: tools.ReadEvidence) -> str:
+        return self._show(asked.evidence_id, asked.start)
+
+    async def _compare_replies(self, asked: tools.CompareReplies) -> str:
+        pair = [self._reply(name).response for name in (asked.first, asked.second)]
+        lines = [
+            f"Status: {pair[0].status} and {pair[1].status}",
+            f"Bodies: {'the same' if pair[0].body == pair[1].body else 'different'}, "
+            f"{len(pair[0].body)} and {len(pair[1].body)} characters",
+            f"Seconds: {pair[0].seconds} and {pair[1].seconds}",
+        ]
+        if asked.marker:
+            has = ["yes" if asked.marker in response.body else "no" for response in pair]
+            lines.append(f"Has the marker: {has[0]} and {has[1]}")
+        return "\n".join(lines)
+
+    async def _report_finding(self, asked: tools.ReportFinding) -> str:
+        for evidence_id in (*asked.evidence_ids, *asked.control_evidence_ids):
+            self._reply(evidence_id)
+        clean = self._run.trace.clean
+        texts = {"endpoint": clean(asked.endpoint), "claim": clean(asked.claim)}
+        candidate = CandidateFinding(entry_id=self.entry.id, **(asked.model_dump() | texts))
+        self._run.ledger.add_candidate(self._run.job.run_id, candidate)
+        return "Recorded. Now finish the test, or report another endpoint."
+
+    async def _finish_test(self, asked: tools.FinishTest) -> str:
+        """The AI proposes an ending, and code checks that it can be true."""
+        for item in asked.evidence:
+            if item not in self._replies and (len(item) < 8 or item not in self._run.documents):
+                raise ToolFault(f"this isn't a reply from this test or an exact quote: {item[:80]}")
+        if asked.status == "completed" and not self._replies:
+            raise ToolFault("no request was answered, so the test can't be completed")
+        if asked.status == "not_applicable" and not asked.evidence:
+            raise ToolFault("say why with evidence IDs or exact quotes from the documents")
+        if asked.status == "blocked" and not self._stopped_by_rule:
+            raise ToolFault("nothing was blocked in this test")
+        self._end(asked.status, asked.reason, asked.evidence)
+        return "The test is over."

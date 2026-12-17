@@ -7,6 +7,7 @@ from urllib.parse import quote, quote_plus
 
 GONE = "[removed]"
 _SECRET_NAMES = r"pass(?:word|wd|code)?|pwd|secret|token|api[_-]?key|authorization|cookie|session"
+SECRET_NAME = re.compile(_SECRET_NAMES, re.IGNORECASE)
 _TOKENS = re.compile(r"eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*){0,4}")
 _BEARER = re.compile(r"\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}", re.IGNORECASE)
 _JSON_FIELD = re.compile(

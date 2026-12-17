@@ -9,7 +9,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.3_
 
 - [ ] 2. Build shared tools
-  - [ ] 2.1 Write framework-neutral tools and data types
+  - [x] 2.1 Write framework-neutral tools and data types
     - _Requirements: 2.1, 4.1_
   - [ ] 2.2 Add account aliases and untrusted-text marking
     - _Requirements: 2.3, 2.4_

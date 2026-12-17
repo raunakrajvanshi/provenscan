@@ -1,0 +1,142 @@
+"""The only tools that the AI has. No shell, no files and no open internet.
+
+Every framework offers exactly these, by name, with the same checks behind them.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
+from urllib.parse import quote, urlencode
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from provenscan.consent.models import Target
+from provenscan.gateway.models import Blocked
+from provenscan.gateway.scope import check_scope, parse_url
+
+Ending = Literal["completed", "not_applicable", "blocked", "refused"]
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=2000)]
+LONGEST_RESULT = 1000  # in the trace. The gateway keeps the full reply as evidence
+_PATH = "/~!$&'()*+,=:@-._%"  # everything else is encoded. An existing % is kept
+
+
+class ToolFault(Exception):
+    """The AI asked for something it can't have. It's told why, once."""
+
+
+class _Arguments(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class LookUpTest(_Arguments):
+    entry_id: str = Field(description="Such as JWT-02")
+
+
+class SearchLibrary(_Arguments):
+    query: str = Field(max_length=300)
+    kind: Literal["guide", "project"] = Field(
+        default="guide", description="guide: security guidance. project: the owner's documents"
+    )
+
+
+class SendRequest(_Arguments):
+    method: Literal["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+    path: str = Field(description="Starts with /. Never a host", max_length=4000)
+    query: dict[str, str] = Field(
+        default_factory=dict, description="Query values as plain text. They are encoded for you"
+    )
+    account: str | None = Field(
+        default=None, description="Alias to sign in as. Leave out for a signed-out visitor"
+    )
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str | None = Field(default=None, description="Usually JSON text", max_length=50_000)
+
+
+class ReadEvidence(_Arguments):
+    evidence_id: str
+    start: int = Field(default=0, ge=0, description="First character of the body to show")
+
+
+class CompareReplies(_Arguments):
+    first: str = Field(description="Evidence ID")
+    second: str = Field(description="Evidence ID")
+    marker: str = Field(default="", description="Text to look for in both bodies", max_length=500)
+
+
+class ReportFinding(_Arguments):
+    endpoint: str = Field(
+        pattern=r"^[A-Z]+ /\S*$", description="Method and path, such as GET /notes/{id}"
+    )
+    accounts: list[str] = Field(description="Aliases that were used. May be empty")
+    claim: Reason = Field(description="What is wrong, and how the replies show it")
+    evidence_ids: list[str] = Field(min_length=1, description="Replies that show the problem")
+    control_evidence_ids: list[str] = Field(
+        min_length=1, description="Replies that show the control"
+    )
+
+
+class FinishTest(_Arguments):
+    status: Ending
+    reason: Reason
+    evidence: list[str] = Field(
+        default_factory=list[str],
+        description="Evidence IDs, or exact quotes from the project's documents",
+    )
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    description: str
+    arguments: type[BaseModel]
+    call: Callable[[Any], Awaitable[str]]
+
+    @property
+    def schema(self) -> dict[str, Any]:
+        return self.arguments.model_json_schema()
+
+
+# Adding a tool here is a safety decision. tests/test_core_tools.py fails until it's changed too.
+OFFERED: dict[str, tuple[type[BaseModel], str]] = {
+    "look_up_test": (LookUpTest, "Read the approved text of a test by its exact ID."),
+    "search_library": (SearchLibrary, "Search security guidance or the project's documents."),
+    "send_request": (
+        SendRequest,
+        "Send one request to the product through the safety gateway. The reply is saved, and you"
+        " get its evidence ID.",
+    ),
+    "read_evidence": (ReadEvidence, "Read a reply from this test again, or more of a long one."),
+    "compare_replies": (
+        CompareReplies,
+        "Compare two replies exactly: status, body, length, time, and whether each has a marker.",
+    ),
+    "report_finding": (
+        ReportFinding,
+        "Report one problem with its evidence and control. Code repeats it later to prove it.",
+    ),
+    "finish_test": (FinishTest, "End this test with a status and a reason. Always the last step."),
+}
+
+
+def address(base_url: str, path: str, query: dict[str, str], off_limits: tuple[str, ...]) -> str:
+    """Build the full address, and refuse one that the gateway would.
+
+    Only code writes the host, so the AI can't name another one."""
+    if not path.startswith("/"):
+        raise ToolFault("the path must start with / and can't name a host")
+    plain, mark, tail = path.partition("?")
+    url = base_url + quote(plain, safe=_PATH)
+    encoded = "&".join(
+        part for part in (quote(tail, safe=_PATH + "?"), urlencode(query, quote_via=quote)) if part
+    )
+    url += f"?{encoded}" if encoded else mark
+    try:
+        base = parse_url(base_url)
+        target = Target.model_validate(
+            {"scheme": base.scheme, "host": base.host, "port": base.port, "path_prefix": base.path,
+             "environment": "test"}
+        )  # fmt: skip
+        check_scope(parse_url(url), [target], off_limits)
+    except Blocked as no:
+        raise ToolFault(f"this wasn't sent: {no.reason}") from None
+    return url
