@@ -79,6 +79,11 @@ class RunJob:
     """The only way to reach the app: a request to the safety gateway."""
     private: bool = False
     """Keep no notes or traces of this run anywhere."""
+    off_limits: tuple[str, ...] = ()
+    """Paths that the owner doesn't want touched. The gateway blocks them too."""
+    allowed: Callable[[], Awaitable[str]] | None = None
+    """Is there consent right now? An empty text means yes, and anything else says why not.
+    Without this, an interrupted run can't go on."""
 
 
 class AgentRunner(Protocol):

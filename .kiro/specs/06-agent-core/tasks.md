@@ -3,7 +3,7 @@
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
 - [ ] 1. Build the plan
-  - [ ] 1.1 Create jobs and the coverage ledger
+  - [x] 1.1 Create jobs and the coverage ledger
     - _Requirements: 1.1, 1.2, 1.4_
   - [ ] 1.2 Add not-applicable evidence and reviewer decision
     - _Requirements: 1.3_
