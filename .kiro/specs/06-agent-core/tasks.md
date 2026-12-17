@@ -25,7 +25,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 3.2, 3.3_
 
 - [ ] 4. Add traces
-  - [ ] 4.1 Record steps, tokens and time under a run ID
+  - [x] 4.1 Record steps, tokens and time under a run ID
     - _Requirements: 5.1_
   - [ ] 4.2 Redact secrets and test with planted ones
     - _Requirements: 5.2_
