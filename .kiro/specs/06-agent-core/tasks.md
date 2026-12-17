@@ -33,7 +33,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 5. Test the whole loop
   - [x] 5.1 Run with the fake model for every final status
     - _Requirements: 1.2, 3.4_
-  - [ ] 5.2 Add the prompt-injection test
+  - [x] 5.2 Add the prompt-injection test
     - _Requirements: 2.4_
   - [ ] 5.3 Run one real job per area on a development app
     - _Requirements: 4.2_
