@@ -16,6 +16,7 @@ from provenscan.consent.approvals import ApprovalKind
 from provenscan.consent.models import ConsentError
 from provenscan.consent.service import ConsentRecord, ConsentService
 from provenscan.consent.store import Store
+from provenscan.core.planner import RunError
 from provenscan.evaluation import cli as evaluation
 from provenscan.gateway import cli as gateway
 from provenscan.gateway.control import ControlError
@@ -23,9 +24,10 @@ from provenscan.gateway.models import Blocked
 from provenscan.gateway.records import LogError
 from provenscan.library import cli as library
 from provenscan.library.catalogue import LibraryError
+from provenscan.runners import cli as agent
 from provenscan.sealed import SealError
 
-MODULE_ERRORS = (Blocked, ControlError, LibraryError, LogError, SealError)
+MODULE_ERRORS = (Blocked, ControlError, LibraryError, LogError, RunError, SealError)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -68,6 +70,7 @@ def _parser() -> argparse.ArgumentParser:
     gateway.add(modules)
     library.add(modules)
     evaluation.add(modules)
+    agent.add(modules)
     return parser
 
 
@@ -127,6 +130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         modules = {
             "consent": _consent, "gateway": gateway.run, "library": library.run,
             "evaluation": evaluation.run,
+            "agent": agent.run,
         }  # fmt: skip
         return modules[args.module](args)
     except (ConsentError, *MODULE_ERRORS, sqlite3.Error, OSError, ValidationError) as error:

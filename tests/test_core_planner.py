@@ -6,6 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from provenscan.cli import main
 from provenscan.core.planner import CandidateFinding, Ledger, RunError, entries_for
 from provenscan.core.runner import JobStatus
 from provenscan.library.catalogue import ENTRY_IDS
@@ -66,6 +67,19 @@ def test_coverage_leaves_out_only_accepted_exceptions(ledger: Ledger) -> None:
     assert str(ledger.coverage("R-1")) == "1 of 3 (33.3%)"
 
 
+def test_a_review_needs_a_person_and_the_right_status(ledger: Ledger) -> None:
+    ledger.finish("R-1", "JWT-01", "completed", "a reason")
+    ledger.finish("R-1", "JWT-02", "not_applicable", "a reason", ["E-1"])
+    for entry, by, reason, match in (
+        ("JWT-02", " ", "x", "name"), ("JWT-02", "Sam", "", "reason"),
+        ("JWT-01", "Sam", "x", "wasn't marked"), ("RBAC-01", "Sam", "x", "wasn't marked"),
+        ("JWT-08", "Sam", "x", "no job"),
+    ):  # fmt: skip
+        with pytest.raises(RunError, match=match):
+            ledger.review("R-1", entry, accept=True, by=by, reason=reason)
+    assert ledger.jobs("R-1")[3].accepted is None and ledger.jobs("R-1")[3].evidence == ("E-1",)
+
+
 def test_the_plan_survives_a_restart_and_cannot_change(tmp_path: Path) -> None:
     path = tmp_path / "new/runs.db"
     first = Ledger(path)
@@ -91,3 +105,22 @@ def test_a_restarted_job_forgets_only_its_own_reports(ledger: Ledger) -> None:
         ))  # fmt: skip
     ledger.begin("R-1", "JWT-01")
     assert [c.entry_id for c in ledger.candidates("R-1")] == ["JWT-02"]
+
+
+def test_a_reviewer_decides_on_the_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("PROVENSCAN_RUNS", str(tmp_path))
+    assert main(["agent", "jobs", "R-1"]) == 1
+    ledger = Ledger(tmp_path / "runs.db")
+    ledger.start("R-1", PLAN, "v1")
+    ledger.finish("R-1", "JWT-02", "not_applicable", "HS256 only\x1b[2J", ["E-1"])
+    assert main(["agent", "jobs", "R-1"]) == 0
+    shown = capsys.readouterr().out
+    assert "waiting for a reviewer" in shown and "E-1" in shown and "\x1b" not in shown
+    assert "coverage: 0 of 4" in shown
+    words = ["--by", "Sam Security", "--reason", "one method only"]
+    assert main(["agent", "review", "R-1", "JWT-02", "--accept", *words]) == 0
+    assert "accepted by Sam Security" in capsys.readouterr().out
+    assert main(["agent", "review", "R-1", "JWT-01", "--accept", *words]) == 1
+    assert main(["agent", "jobs", "R-9"]) == 1
