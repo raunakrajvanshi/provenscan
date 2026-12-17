@@ -16,12 +16,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.3 Add a test that lists tools and fails on extras
     - _Requirements: 2.2_
 
-- [ ] 3. Build the LangChain runner
+- [x] 3. Build the LangChain runner
   - [x] 3.1 Implement `AgentRunner` with `create_agent`
     - _Requirements: 4.2_
   - [x] 3.2 Add limits and keep evidence when they are reached
     - _Requirements: 3.1, 3.4_
-  - [ ] 3.3 Add checkpoints, resume and refusal handling
+  - [x] 3.3 Add checkpoints, resume and refusal handling
     - _Requirements: 3.2, 3.3_
 
 - [ ] 4. Add traces
