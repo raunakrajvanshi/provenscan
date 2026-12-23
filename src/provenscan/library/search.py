@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, computed_field
 
+from provenscan.checks.sqli.templates import TemplateSet
 from provenscan.library.catalogue import Catalogue, CatalogueEntry, LibraryError, open_catalogue
 from provenscan.library.embedding import Embedder, LocalEmbedder
 from provenscan.library.passages import Kind, entry_document
@@ -133,6 +134,9 @@ class KnowledgeLibrary:
 
     def get(self, entry_id: str) -> CatalogueEntry:
         return self._catalogue.get(entry_id)
+
+    def sql_templates(self) -> TemplateSet:
+        return self._catalogue.sql_templates()
 
     def _readable(self, project_id: str, kinds: Collection[Kind]) -> list[Row]:
         """An entry can be found only while its exact version is approved."""

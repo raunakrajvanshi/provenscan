@@ -1,0 +1,85 @@
+# Every database test that ProvenScan may send. Code fills in the parts in {braces}, which can only
+# be plain words and numbers. Nothing here reads a table, changes data or can match other accounts.
+#
+# A security reviewer approves this file as a whole: provenscan library approve SQL-TEMPLATES
+id: SQL-TEMPLATES
+version: 1
+templates:
+  - id: quote-open
+    tests: [SQLI-01]
+    text: "{sample}'"
+    why: One quote too many breaks the command, if the value is part of one.
+  - id: quote-doubled
+    tests: [SQLI-01]
+    text: "{sample}''"
+    why: The control. A doubled quote is the correct way to write one, so nothing breaks.
+
+  - id: and-true
+    tests: [SQLI-02, SQLI-06, SQLI-07]
+    text: "{sample}' AND '1'='1"
+    why: Adds a condition that is always true, so the reply stays the same.
+  - id: and-true-again
+    tests: [SQLI-02, SQLI-06, SQLI-07]
+    text: "{sample}' AND '1'<'2"
+    why: >-
+      Another true condition must give the same reply as the first. It's written differently, because
+      a filter in front of a product may refuse any text with 1=1.
+  - id: and-false
+    tests: [SQLI-02, SQLI-06, SQLI-07]
+    text: "{sample}' AND '1'='2"
+    why: Adds a condition that is never true, so nothing is found.
+  - id: and-escaped
+    tests: [SQLI-02, SQLI-06]
+    text: "{sample}'' AND ''1''=''1"
+    why: The control. The same text as an ordinary value, with its quotes doubled.
+
+  - id: row-true
+    tests: [SQLI-02, SQLI-04, SQLI-06]
+    text: "{sample}' UNION SELECT {nulls} WHERE '1'='1' -- "
+    why: Adds one empty row. It's used when no value is known that finds something.
+  - id: row-true-again
+    tests: [SQLI-02, SQLI-06]
+    text: "{sample}' UNION SELECT {nulls} WHERE '1'<'2' -- "
+    why: Another true condition must give the same reply as the first.
+  - id: row-false
+    tests: [SQLI-02, SQLI-04, SQLI-06]
+    text: "{sample}' UNION SELECT {nulls} WHERE '1'='2' -- "
+    why: The same command, but the empty row isn't added.
+  - id: row-escaped
+    tests: [SQLI-02, SQLI-06]
+    text: "{sample}'' UNION SELECT {nulls} WHERE ''1''=''1'' -- "
+    why: The control. The same text as an ordinary value, with its quotes doubled.
+
+  - id: row-marker
+    tests: [SQLI-04]
+    text: "{sample}' UNION SELECT {cells} -- "
+    why: Adds one row that holds our own marker and otherwise nothing.
+
+  - id: pause
+    tests: [SQLI-03]
+    text: "{sample}' AND (SELECT 1 FROM pg_sleep({seconds})) = 1 AND '1'='1"
+    why: Asks a PostgreSQL database to wait 0, 1 or 2 seconds. It reads no table.
+
+  - id: sign-in-end
+    tests: [SQLI-05]
+    text: "' -- "
+    why: >-
+      Added after the username of one named test account. It ends the command there, so the password
+      check disappears. It can't match any other account.
+
+  - id: sort-true
+    tests: [SQLI-06]
+    text: "(CASE WHEN 1=1 THEN {column} ELSE -{column} END)"
+    why: The usual order, if the database works out the expression.
+  - id: sort-true-again
+    tests: [SQLI-06]
+    text: "(CASE WHEN 1<2 THEN {column} ELSE -{column} END)"
+    why: Another true condition must give the same order.
+  - id: sort-false
+    tests: [SQLI-06]
+    text: "(CASE WHEN 1=2 THEN {column} ELSE -{column} END)"
+    why: The opposite order, if the database works out the expression.
+  - id: sum
+    tests: [SQLI-06]
+    text: "{number}-1"
+    why: A small sum. It acts like its result only if the database works it out.

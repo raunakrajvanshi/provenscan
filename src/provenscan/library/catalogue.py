@@ -19,6 +19,9 @@ from pydantic import (
     model_validator,
 )
 
+from provenscan.checks.sqli.templates import SET_ID, TemplateSet, read_templates
+
+TEMPLATES = "sql_templates.yaml"
 ENTRY_IDS = (
     *(f"RBAC-{n:02}" for n in range(1, 9)),
     *(f"SQLI-{n:02}" for n in range(1, 8)),
@@ -125,6 +128,7 @@ class Catalogue:
         entries: Iterable[CatalogueEntry],
         approvals: Iterable[EntryApproval],
         gaps: Iterable[Gap] = (),
+        templates: TemplateSet | None = None,
     ) -> None:
         approved = {(a.id, a.version, a.digest) for a in approvals}
         seen_before = {approval[0] for approval in approved}
@@ -138,6 +142,11 @@ class Catalogue:
             else:
                 reasons[entry.id] = "not approved by a security reviewer"
         missing = {i: "there is no entry" for i in ENTRY_IDS if i not in self._entries}
+        known = templates and (templates.id, templates.version, templates.digest) in approved
+        self._templates = templates if known else None
+        self.templates_gap = "" if known else "not approved by a security reviewer"
+        if templates and not known and SET_ID in seen_before:
+            self.templates_gap = "changed since it was approved"
         self.gaps = [Gap(id=i, reason=reason) for i, reason in sorted((missing | reasons).items())]
 
     def get(self, entry_id: str) -> CatalogueEntry:
@@ -146,6 +155,12 @@ class Catalogue:
             reason = next((gap.reason for gap in self.gaps if gap.id == entry_id), "no such test")
             raise MissingEntry(f"{entry_id} can't be used: {reason}")
         return self._entries[entry_id]
+
+    def sql_templates(self) -> TemplateSet:
+        """The database tests, only in the exact form that a person approved."""
+        if not self._templates:
+            raise MissingEntry(f"{SET_ID} can't be used: {self.templates_gap}")
+        return self._templates
 
     @property
     def entries(self) -> list[CatalogueEntry]:
@@ -158,7 +173,11 @@ def read_approvals(path: Path) -> list[EntryApproval]:
 
 
 def approve(
-    path: Path, entries: Iterable[CatalogueEntry], ids: Collection[str], by: str, at: datetime
+    path: Path,
+    entries: Iterable[CatalogueEntry | TemplateSet],
+    ids: Collection[str],
+    by: str,
+    at: datetime,
 ) -> list[EntryApproval]:
     """Record that a person has read these entries as they stand now."""
     if not by.strip():
@@ -181,4 +200,5 @@ def source_ids(data: Path) -> set[str]:
 def open_catalogue(data: Path) -> Catalogue:
     """Read the entries and their approvals from the library's folder."""
     entries, gaps = read_entries(data / "catalogue", source_ids(data))
-    return Catalogue(entries, read_approvals(data / "approvals.yaml"), gaps)
+    approvals = read_approvals(data / "approvals.yaml")
+    return Catalogue(entries, approvals, gaps, read_templates(data / TEMPLATES))

@@ -9,6 +9,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 2. Build safe probes
   - [ ] 2.1 Write the approved templates and get security review
     - _Requirements: 3.1, 3.2_
+    - Written and tested. Waiting for a security reviewer: `provenscan library show SQL-TEMPLATES`, then `provenscan library approve SQL-TEMPLATES --by "Name"`. Until then, no database test runs.
   - [ ] 2.2 Add the constant marker and test-account rules
     - _Requirements: 3.3, 3.4_
 
@@ -29,5 +30,5 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 5. Measure
   - [ ] 5.1 Run development apps, including noisy and slow repaired ones
     - _Requirements: 4.1, 4.2_
-  - [ ]* 5.2 Fuzz the template builder to try to break out of the allowed list
+  - [x]* 5.2 Fuzz the template builder to try to break out of the allowed list
     - _Requirements: 3.1, 3.2_

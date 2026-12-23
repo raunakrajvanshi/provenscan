@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from provenscan.checks.sqli.templates import read_templates
 from provenscan.library.catalogue import Catalogue, EntryApproval, read_entries, source_ids
 from provenscan.library.embedding import Vectors
 from provenscan.library.passages import Document, Kind, entry_document, split
@@ -15,6 +16,7 @@ from provenscan.library.store import Store
 
 DATA = Path(__file__).parent.parent / "library_data"
 ENTRIES, _ = read_entries(DATA / "catalogue", source_ids(DATA))
+TEMPLATES = read_templates(DATA / "sql_templates.yaml")
 
 
 class WordEmbedder:
@@ -33,16 +35,18 @@ class WordEmbedder:
         return self.documents([text])[0]
 
 
-def catalogue(*ids: str) -> Catalogue:
-    """Approve entries in memory only, for a test."""
+def catalogue(*ids: str, templates: bool = True) -> Catalogue:
+    """Approve entries in memory only, for a test. Database tests come with their templates."""
     at = datetime(2031, 3, 3, tzinfo=UTC)
     return Catalogue(
         ENTRIES,
         [
             EntryApproval(id=e.id, version=e.version, digest=e.digest, by="A test", at=at)
-            for e in ENTRIES
+            for e in (*ENTRIES, TEMPLATES)
             if e.id in ids
+            or (e is TEMPLATES and templates and any(i.startswith("SQLI") for i in ids))
         ],
+        templates=TEMPLATES,
     )
 
 
@@ -64,9 +68,10 @@ class World:
         self.store = Store(self.path, self.embedder)
         self.approve(*approved)
 
-    def approve(self, *ids: str, least: float = 0) -> None:
+    def approve(self, *ids: str, least: float = 0, templates: bool = True) -> None:
         """The real threshold was set for the real model, so it is off unless a test sets one."""
-        self.library = KnowledgeLibrary(catalogue(*ids), self.store, self.embedder, least, least)
+        entries = catalogue(*ids, templates=templates)
+        self.library = KnowledgeLibrary(entries, self.store, self.embedder, least, least)
 
     def share_entries(self) -> None:
         self.store.replace_shared([entry_document(entry) for entry in ENTRIES])

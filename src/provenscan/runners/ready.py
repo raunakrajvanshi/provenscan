@@ -32,8 +32,11 @@ def _signed_in() -> bool:
 
 def missing() -> list[str]:
     found: list[str] = []
-    if gaps := open_catalogue(library()).gaps:
-        found.append(f"{len(gaps)} tests aren't approved by a security reviewer")
+    catalogue = open_catalogue(library())
+    if catalogue.gaps:
+        found.append(f"{len(catalogue.gaps)} tests aren't approved by a security reviewer")
+    if catalogue.templates_gap:
+        found.append(f"the database test values (SQL-TEMPLATES): {catalogue.templates_gap}")
     if not search().exists():
         found.append("the library's search isn't built (provenscan library build)")
     if not _signed_in():

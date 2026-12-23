@@ -33,7 +33,12 @@ def test_it_says_everything_that_is_missing(
 ) -> None:
     assert main(["agent", "ready"]) == 1
     shown = capsys.readouterr().out
-    for text in ("22 tests aren't approved", "search isn't built", "no access to the AI provider"):
+    for text in (
+        "22 tests aren't approved",
+        "(SQL-TEMPLATES): not approved",
+        "search isn't built",
+        "no access to the AI provider",
+    ):
         assert text in shown
 
 
