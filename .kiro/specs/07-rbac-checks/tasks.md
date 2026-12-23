@@ -22,6 +22,6 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Add clean-up and leftover reporting
     - _Requirements: 4.2_
 
-- [ ] 4. Measure
-  - [ ] 4.1 Run development apps and record found and false-alarm rates
+- [x] 4. Measure
+  - [x] 4.1 Run development apps and record found and false-alarm rates
     - _Requirements: 2.2, 3.1_
