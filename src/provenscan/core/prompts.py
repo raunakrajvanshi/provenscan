@@ -59,6 +59,7 @@ def project_text(job: RunJob) -> str:
         "Who may do what": yaml.safe_dump(
             job.pack.permissions, default_flow_style=None, width=1000
         ),
+        "Test records": yaml.safe_dump(job.pack.records, default_flow_style=None, width=1000),
         "API document": api,
     }
     text = "\n\n".join(f"{title}:\n{body.strip()}" for title, body in parts.items())

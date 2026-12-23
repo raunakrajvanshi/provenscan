@@ -24,6 +24,8 @@ class TesterPack(_Strict):
     openapi: dict[str, Any]
     permissions: dict[str, Any]
     accounts: list[dict[str, Any]]
+    records: list[dict[str, Any]] = Field(default_factory=list[dict[str, Any]])
+    """Made-up records that the owner set aside for tests, and whose they are."""
 
 
 class Finding(_Strict):

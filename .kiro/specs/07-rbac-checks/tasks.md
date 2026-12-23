@@ -3,7 +3,7 @@
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
 - [ ] 1. Build the rules
-  - [ ] 1.1 Define and validate the permission table and accounts
+  - [x] 1.1 Define and validate the permission table and accounts
     - _Requirements: 1.1, 1.3_
   - [ ] 1.2 Add the "needs owner decision" result
     - _Requirements: 1.2_

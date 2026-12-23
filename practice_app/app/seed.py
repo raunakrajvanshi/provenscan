@@ -58,6 +58,18 @@ def accounts(seed: int) -> list[Account]:
     return result
 
 
+def shared_records() -> list[tuple[str, int, int, int]]:
+    """Two patients' records in each clinic, as (resource, id, clinic, patient).
+
+    An owner names these for the tester. They're the same in every app, so they say nothing."""
+    found: list[tuple[str, int, int, int]] = []
+    for clinic, _, _ in CLINICS:
+        for pid in ((clinic - 1) * PATIENTS_PER_CLINIC + n for n in (1, 2)):
+            found.append(("appointments", (pid - 1) * 2 + 1, clinic, pid))
+            found += [(name, pid, clinic, pid) for name in ("notes", "patients", "prescriptions")]
+    return found
+
+
 def hash_password(password: str, username: str) -> str:
     salted = hashlib.pbkdf2_hmac("sha256", password.encode(), username.encode(), 20_000)
     return salted.hex()

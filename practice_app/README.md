@@ -32,7 +32,7 @@ This takes a little over a minute. It runs the tests, tries all 23 proofs agains
 ## Where things go
 | Folder | Contents | May the AI tester see it? |
 |---|---|---|
-| `tester_packs/app-*/` | API file, permission table, account names | Yes |
+| `tester_packs/app-*/` | API file, permission table, account names, test records | Yes |
 | `evaluation_store/<name>/` | Answer key, flaw file, passwords | **Never** |
 
 Both are generated and ignored by git. Rebuild them with the builder.

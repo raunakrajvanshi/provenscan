@@ -12,6 +12,7 @@ from practice_app.app import permissions, seed
 from practice_app.app.flaws import ENTRY_IDS, FlawSet, dump_flaws, load_flaws
 from practice_app.app.main import create_app
 from practice_app.app.naming import FIELDS, PATHS, Naming
+from practice_app.app.routes.accounts import MENU
 from practice_app.app.settings import PublicInterfaceError, Settings, safe_bind_address
 from practice_app.builder.variants import answer_key, build, choose_flaws
 from practice_app.proofs.run import PROOFS
@@ -109,12 +110,24 @@ def test_tester_pack_holds_no_private_material(tmp_path: Path) -> None:
     result = build(41, "variant", root=tmp_path, image=False)
     pack = "".join(f.read_text() for f in result.tester_pack.iterdir())
     assert sorted(f.name for f in result.tester_pack.iterdir()) == [
-        "accounts.yaml", "openapi.json", "permissions.yaml",
+        "accounts.yaml", "openapi.json", "permissions.yaml", "records.yaml",
     ]  # fmt: skip
     assert not result.answer_key.is_relative_to(result.tester_pack)
     assert not any(entry in pack for entry in ENTRY_IDS)
     assert not any(a.password in pack for a in seed.accounts(41))
     assert "variant" not in result.tester_pack.name
+
+
+def test_the_shared_records_belong_to_whom_they_say() -> None:
+    tables = seed.rows(41)
+    for name, key, clinic, patient in seed.shared_records():
+        [row] = [row for row in tables[name][1] if row[0] == key]
+        assert row[1] == clinic and patient == (row[0] if name == "patients" else row[2])
+
+
+def test_the_two_admin_pages_differ_on_the_home_screen() -> None:
+    """RBAC-02 and RBAC-04 are told apart by the menu: only a hidden action is RBAC-04."""
+    assert "exports" in MENU and "audit" not in MENU
 
 
 def test_answer_key_matches_the_flaws_and_the_api(tmp_path: Path) -> None:

@@ -104,18 +104,25 @@ def tester_pack(flaws: FlawSet) -> dict[str, Any]:
         for field, roles in fields.items()
     ]
     people = [
-        {"alias": a.alias, "role": a.role, "clinic": a.clinic_id, "patient": a.patient_id}
+        {"alias": a.alias, "role": a.role, "clinic": a.clinic_id, "patient": a.patient_id,
+         "spare": a.alias.startswith("spare_")}
         for a in seed.accounts(flaws.seed)
-    ]
+    ]  # fmt: skip
     table = {"rules": rules, "private_fields": private}
-    return {"openapi": app.openapi(), "permissions": table, "accounts": people}
+    records = [
+        {"resource": n.tag(resource), "id": key, "clinic": clinic, "patient": patient}
+        for resource, key, clinic, patient in seed.shared_records()
+    ]
+    return {
+        "openapi": app.openapi(), "permissions": table, "accounts": people, "records": records,
+    }  # fmt: skip
 
 
 def _write_tester_pack(folder: Path, flaws: FlawSet) -> None:
     pack = tester_pack(flaws)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "openapi.json").write_text(json.dumps(pack["openapi"], indent=2))
-    for name in ("permissions", "accounts"):
+    for name in ("permissions", "accounts", "records"):
         (folder / f"{name}.yaml").write_text(yaml.safe_dump(pack[name], sort_keys=False))
 
 

@@ -11,6 +11,10 @@ from practice_app.app.lab import Lab, Record, User, found
 from practice_app.app.permissions import ROLES, scope_for
 from practice_app.app.seed import hash_password
 
+# The activity log isn't here for anybody. A page that only some menus show is RBAC-04, and one that
+# no menu shows is RBAC-02, so each has one right answer.
+MENU = ("appointments", "notes", "directory", "roster", "exports")
+
 
 class SignIn(BaseModel):
     username: str
@@ -94,8 +98,7 @@ def add(app: FastAPI, lab: Lab) -> None:
 
     @app.get(f"{me}/menu", tags=[n.tag("me")], summary="Actions shown on my home screen")
     def menu(user: User = signed_in) -> list[str]:
-        shown = ("appointments", "notes", "directory", "roster", "exports", "audit")
-        return [n.path(r) for r in shown if scope_for(user.role, r, "read")]
+        return [n.path(r) for r in MENU if scope_for(user.role, r, "read")]
 
     AccountChange = n.model("AccountChange", name=(str | None, None), label=(str | None, None))
 
