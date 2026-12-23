@@ -24,7 +24,7 @@ Finds users doing or seeing things their role shouldn't allow, using the project
 
 #### Acceptance criteria
 
-1. THE RBAC_Checks SHALL send each selected request as an allowed user, a disallowed user and a signed-out visitor.
+1. THE RBAC_Checks SHALL send each selected request as an allowed user and a disallowed user, and each request that only reads as a signed-out visitor too.
 2. THE RBAC_Checks SHALL cover all eight entries: record ID changes, higher-role features, self-promotion, hidden actions, change or delete methods, other clients' data, private fields and stale roles.
 3. THE RBAC_Checks SHALL test actions listed in the API document even when the screen hides them.
 

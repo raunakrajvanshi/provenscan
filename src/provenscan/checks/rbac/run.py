@@ -278,8 +278,9 @@ class Checker:
         path = _at(case.route, case.record.id) if case.record else case.route.path
         query = self._query(case.route)
         allowed = await self._ask("GET", path, case.allowed, query=query)
+        visitor = await self._ask("GET", path, None, query=query)
         denied = await self._ask("GET", path, case.denied, query=query, proof=True)
-        return compare_field(allowed.response, denied.response, case.private)
+        return compare_field(allowed.response, denied.response, case.private, visitor.response)
 
     # Changing. Everything is put back, or said to be left behind.
 

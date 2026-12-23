@@ -9,6 +9,8 @@ import pytest
 from provenscan.cli import main
 from provenscan.core.limits import PER_JOB, Limits
 from provenscan.gateway.models import GatewayResult
+from provenscan.gateway.scope import Address
+from provenscan.gateway.sender import Reply
 from provenscan.runners.checks_only import ChecksOnlyRunner
 from tests.clinic_world import ClinicWorld
 
@@ -90,6 +92,23 @@ def test_a_crash_leaves_a_note_of_what_may_have_changed(tmp_path: Path) -> None:
         world.go("RBAC-08", ask=crash)
     [text] = world.ledger().leftovers(world.live.run)
     assert "its role may have changed" in text
+
+
+def test_a_change_that_ends_in_a_blocked_redirect_may_have_happened(tmp_path: Path) -> None:
+    """The gateway refuses the redirect, but the first part was sent."""
+    world = ClinicWorld(tmp_path)
+    gateway = world.live.gateway
+    original = gateway._sender  # pyright: ignore[reportPrivateUsage]
+
+    def redirecting(address: Address, ip: str, method: str, *rest: Any) -> Reply:  # noqa: ANN401
+        reply = original(address, ip, method, *rest)
+        if (method, address.path) == ("POST", "/prescriptions") and reply.status == 200:
+            return Reply(303, 0.01, {"location": "/private/new"}, b"")
+        return reply
+
+    gateway._sender = redirecting  # pyright: ignore[reportPrivateUsage]
+    result = world.go("RBAC-05")
+    assert result.leftovers and all("may have created" in text for text in result.leftovers)
 
 
 def test_a_record_that_a_denied_user_created_is_removed(tmp_path: Path) -> None:

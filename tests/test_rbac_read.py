@@ -123,16 +123,31 @@ def test_if_no_case_gives_an_answer_the_test_is_not_covered(tmp_path: Path) -> N
 
 
 def test_text_that_everybody_sees_is_not_protected_data(tmp_path: Path) -> None:
-    """A version number in every reply isn't the activity log."""
+    """A version number in every signed-in reply isn't the activity log."""
     world = ClinicWorld(tmp_path)
 
     def add(_m: str, path: str, status: int, shown: Any, _n: int) -> tuple[int, Any]:  # noqa: ANN401
-        if path == "/login" or isinstance(shown, str):
+        if path == "/login" or status == 401 or isinstance(shown, str):
             return status, shown
-        return (200 if status == 403 else status), {"version": "build-20250101-abcdef", "x": shown}
+        shown = {"version": "a-long-version-20250101-abcdef-0123456789", "x": shown}
+        return (200 if status == 403 else status), shown
 
     world.clinic.answer = _changed(world, add)  # type: ignore[method-assign]
     assert not world.go("RBAC-02").findings
+    pages = {v for k, v in world.verdicts("RBAC-02").items() if "/audit-log" in k}
+    assert pages == {"no_flaw"}
+
+
+def test_a_refusal_means_nothing_if_the_account_cannot_open_its_own_record(tmp_path: Path) -> None:
+    world = ClinicWorld(tmp_path)
+    original = world.clinic.answer
+    world.clinic.answer = lambda method, path, token, body: original(  # type: ignore[method-assign]
+        method, path.replace("/appointments/1", "/gone/1"), token, body
+    )
+    world.go("RBAC-01")
+    reasons = [c["reason"] for c in world.ledger().checks(world.live.run)
+               if c["verdict"] == "inconclusive"]  # fmt: skip
+    assert reasons == ["patient_north_1 can't open its own record either"]
 
 
 def test_a_page_that_is_open_to_everyone_is_for_the_owner(tmp_path: Path) -> None:
@@ -177,6 +192,7 @@ def test_off_limits_pages_are_left_alone(tmp_path: Path) -> None:
     world = ClinicWorld(tmp_path, "RBAC-02")
     result = world.go("RBAC-02", off_limits=("/audit-log",))
     assert not result.findings and "GET /audit-log" not in world.clinic.arrived
+    assert not [what for what in world.verdicts("RBAC-02") if "/audit-log" in what]
 
 
 def test_no_private_value_is_written_down(tmp_path: Path) -> None:

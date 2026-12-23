@@ -110,12 +110,24 @@ def test_the_old_session_must_really_be_the_old_one(tmp_path: Path) -> None:
     original = world.clinic.put_users
 
     def slowly(*given: object) -> None:
-        world.live.wait(3601)  # longer than the gateway keeps a session
+        world.live.wait(301)  # longer than the gateway keeps a session
         original(*given)  # type: ignore[arg-type]
 
     world.clinic.put_users = slowly  # type: ignore[method-assign]
     result = world.go("RBAC-08")
-    assert not result.findings and result.jobs[0].status != "completed"
+    assert not result.findings and "the old session had ended" in result.jobs[0].reason
+
+
+def test_a_page_that_the_new_role_may_open_anyway_says_nothing_about_sessions(
+    tmp_path: Path,
+) -> None:
+    """That's another loophole, and this test must not claim it."""
+    world = ClinicWorld(tmp_path)
+    world.clinic.get_roster = lambda me, *_: world.clinic.of_clinic(  # type: ignore[method-assign]
+        "users", me, "id", "reference"
+    )
+    result = world.go("RBAC-08")
+    assert not result.findings and "a new sign-in as" in result.jobs[0].reason
 
 
 def test_a_role_that_was_not_removed_proves_nothing(tmp_path: Path) -> None:

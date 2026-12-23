@@ -83,5 +83,12 @@ def test_a_private_field_counts_only_if_it_holds_something() -> None:
         assert compare_field(allowed, denied, "national_id").verdict == "inconclusive"
 
 
+def test_a_private_field_that_everyone_gets_is_for_the_owner() -> None:
+    doctor = reply({"id": 1, "national_id": "FAKE-1"})
+    assert compare_field(doctor, doctor, "national_id", doctor).verdict == "needs_owner"
+    refused = reply({"detail": "Sign in"}, 401)
+    assert compare_field(doctor, doctor, "national_id", refused).verdict == "flaw"
+
+
 def test_field_names_are_found_at_any_depth() -> None:
     assert fields(reply([{"a": {"b": 1}, "c": [{"d": "x"}], "e": None}])) == {"b", "d"}

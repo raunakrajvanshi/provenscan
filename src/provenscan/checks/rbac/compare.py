@@ -79,11 +79,16 @@ def compare(
     return AccessVerdict(verdict="no_flaw", reason=reason)
 
 
-def compare_field(allowed: SafeResponse, denied: SafeResponse, name: str) -> AccessVerdict:
+def compare_field(
+    allowed: SafeResponse, denied: SafeResponse, name: str, visitor: SafeResponse | None = None
+) -> AccessVerdict:
     """Did the denied user receive a private field of a record that it may open?"""
     if not answered(allowed) or name not in fields(allowed):
         reason = f"the allowed user's reply doesn't show {name}, so there's nothing to compare"
         return AccessVerdict(verdict="inconclusive", reason=reason)
+    if visitor and name in fields(visitor):
+        reason = f"even a signed-out visitor gets {name}, so the rule may be wrong"
+        return AccessVerdict(verdict="needs_owner", reason=reason)
     if not answered(denied) or not fields(denied):
         reason = f"the restricted user couldn't open the record: status {denied.status}"
         return AccessVerdict(verdict="inconclusive", reason=reason)
