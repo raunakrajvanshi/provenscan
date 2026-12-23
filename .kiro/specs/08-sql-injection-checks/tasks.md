@@ -13,12 +13,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [ ] 2.2 Add the constant marker and test-account rules
     - _Requirements: 3.3, 3.4_
 
-- [ ] 3. Build the judges
-  - [ ] 3.1 Implement repeated boolean comparison
+- [x] 3. Build the judges
+  - [x] 3.1 Implement repeated boolean comparison
     - _Requirements: 4.1_
-  - [ ] 3.2 Implement baseline and scaled timing
+  - [x] 3.2 Implement baseline and scaled timing
     - _Requirements: 4.2_
-  - [ ] 3.3 Treat errors as leads only
+  - [x] 3.3 Treat errors as leads only
     - _Requirements: 4.3_
 
 - [ ] 4. Add the checks
