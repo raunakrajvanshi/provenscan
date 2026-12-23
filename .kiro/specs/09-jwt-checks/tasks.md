@@ -24,8 +24,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Implement JWT-06, 07 and 08, including the design-risk result
     - _Requirements: 3.1, 3.2_
 
-- [ ] 4. Measure
-  - [ ] 4.1 Confirm each planted verifier triggers only its own entry
+- [x] 4. Measure
+  - [x] 4.1 Confirm each planted verifier triggers only its own entry
     - _Requirements: 4.2_
-  - [ ] 4.2 Run repaired apps and scan all output for tokens
+  - [x] 4.2 Run repaired apps and scan all output for tokens
     - _Requirements: 4.4, 2.3_

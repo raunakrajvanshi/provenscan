@@ -30,6 +30,7 @@ from tests.agent_world import ScriptedModel, Turn, finish, get, says
 from tests.library_world import World
 
 NAME, ENTRIES = "provenscan-agentcheck", ("RBAC-01", "SQLI-01", "JWT-01")
+ALSO = "JWT-03"  # any token test reports it for a page that doesn't check the signature at all
 A = "patient_north_1"
 
 
@@ -42,12 +43,12 @@ def scripted(app: KnownApp) -> Callable[[list[BaseMessage]], Turn]:
         told = [str(m.content) for m in messages if m.type == "tool"]
         stage = sum(m.type == "ai" for m in messages)
         match job, stage:
-            case "RBAC-01" | "SQLI-01", 0:
+            case _, 0:
                 return says(("list_cases", {}))
-            case "RBAC-01" | "SQLI-01", 1:
+            case _, 1:
                 cases = re.findall(rf"^({job}\.\d+):", told[0], re.MULTILINE)
                 return says(("check_cases", {"cases": cases}))
-            case "JWT-01", 0:
+            case "JWT-01", 2:  # the AI may look around, but it can't send a token of its own
                 token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0."  # signed by nobody
                 path = names.path("me")
                 return says(get(path, headers={"Authorization": f"Bearer {token}"}),
@@ -93,7 +94,7 @@ def show(result: RunResult, ledger: Ledger, run: str) -> None:
 
 def check(runner: LangChainRunner, data: Path, *, real: bool) -> bool:
     apps = load("development", open_seeds("development"))
-    app = next(app for app in apps if all(app.flaws.is_on(entry) for entry in ENTRIES[:2]))
+    app = next(app for app in apps if all(app.flaws.is_on(entry) for entry in ENTRIES))
     with DockerBench(NAME) as bench:
         result, outside = asyncio.run(take(runner, bench, app))
     ledger = Ledger(data / "runs.db")
@@ -110,17 +111,15 @@ def check(runner: LangChainRunner, data: Path, *, real: bool) -> bool:
         ("no password is in any file", passwords and not any(
             password.encode() in files for password in passwords), "a password was written"),
         ("no request left the scope", not outside, outside),
-        ("only tests that code can carry out have proven findings", all(
-            f.entry_id.startswith(("RBAC-", "SQLI-")) for f in result.findings if f.proven),
-         result),
         ("nothing is left running or stored", not leftovers(), leftovers()),
     ]  # fmt: skip
     if not real:
         checks += [
             ("every job is completed", {j.status for j in result.jobs} == {"completed"}, result),
-            ("code proved both planted problems, and no other", {
+            ("code proved every planted problem that these tests can see, and no other", {
                 (f.entry_id, f.endpoint, f.proven) for f in result.findings
-            } == {(entry, place, True) for entry in ENTRIES[:2] for place in planted[entry]},
+            } == {(entry, place, True) for entry in (*ENTRIES, ALSO)
+                  for place in planted.get(entry, ())},
              result.findings),
         ]  # fmt: skip
     for text, good, shown in checks:
@@ -140,7 +139,7 @@ def main() -> bool:
         return check(runner, ready.data(), real=True)
     with tempfile.TemporaryDirectory(prefix=NAME) as folder:
         apps = load("development", open_seeds("development"))
-        app = next(app for app in apps if all(app.flaws.is_on(entry) for entry in ENTRIES[:2]))
+        app = next(app for app in apps if all(app.flaws.is_on(entry) for entry in ENTRIES))
         # Approved in memory only, for this check. Nobody has approved these for real use.
         library = World(Path(folder), ENTRIES).library
         data = Path(folder) / "data"

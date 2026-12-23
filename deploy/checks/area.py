@@ -2,6 +2,7 @@
 
 Usage: uv run python deploy/checks/area.py rbac          two apps, once each
        uv run python deploy/checks/area.py sqli          three apps, one of them noisy and slow
+       uv run python deploy/checks/area.py jwt           the same for login tokens
        uv run python deploy/checks/area.py sqli --all    every app 3 times (about 30 minutes)
        ... --report reports/sqli-checks.md               also write the result down
 
@@ -37,6 +38,11 @@ record. A real one may have gaps, and that's where the AI and the owner are need
 These apps use PostgreSQL, and their API document lists every input. Delays work only there, and \
 other databases are untested. "Noisy" apps add changing values to every reply, and "slow" ones \
 answer about {SLOW} seconds later, by an amount that changes."""),
+    "jwt": ("Token checks", tuple(f"JWT-0{n}" for n in range(1, 9)), f"""\
+Each flaw here sits on a page of its own, and the pages need no ID or search value, because others \
+are left out. The API document lists the public key and every kind of token. Tokens in cookies are \
+untested. "Noisy" apps add changing values to every reply, and "slow" ones answer about {SLOW} \
+seconds later, by an amount that changes."""),
 }  # fmt: skip
 
 
@@ -110,7 +116,8 @@ def choose(area: str, apps: list[KnownApp], *, everything: bool) -> list[Trial]:
     if area == "rbac":
         return [Trial(app, 3) for app in apps] if everything else [Trial(mixed), Trial(repaired)]
     if not everything:
-        full = max(apps, key=lambda app: sum(p.entry.startswith("SQLI") for p in app.key.planted))
+        prefix = area.upper()
+        full = max(apps, key=lambda app: sum(p.entry.startswith(prefix) for p in app.key.planted))
         return [Trial(full), Trial(repaired), Trial(repaired, noisy=True, slow=SLOW)]
     odd = [
         Trial(repaired, 2, noisy=True),
