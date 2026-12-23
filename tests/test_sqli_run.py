@@ -371,7 +371,7 @@ def test_every_input_has_a_status(
 def test_without_approved_templates_no_database_test_runs(tmp_path: Path) -> None:
     world = SqlWorld(tmp_path, *SQL_ENTRIES)
     library = library_world.World(tmp_path, SQL_ENTRIES)
-    library.approve(*SQL_ENTRIES, templates=False)
+    library.approve(*SQL_ENTRIES, lists=False)
     world.library = library.library
     result = world.go("SQLI-01")
     assert result.jobs[0].status == "blocked" and "SQL-TEMPLATES" in result.jobs[0].reason

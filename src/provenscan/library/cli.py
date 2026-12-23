@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from provenscan.checks.sqli.templates import SET_ID, read_templates
+from provenscan.gateway.tokens import WEAK_ID, read_weak_secrets
 from provenscan.library.catalogue import (
     ENTRY_IDS,
     TEMPLATES,
@@ -58,18 +59,19 @@ def _check(args: argparse.Namespace) -> int:
     catalogue = open_catalogue(args.data)
     for gap in catalogue.gaps:
         print(f"{gap.id}: {gap.reason}")
-    if catalogue.templates_gap:
-        print(f"{SET_ID}: {catalogue.templates_gap}")
+    for name, reason in catalogue.list_gaps.items():
+        print(f"{name}: {reason}")
     print(f"{len(catalogue.entries)} tests ready, {len(catalogue.gaps)} not ready")
-    return 1 if catalogue.gaps or catalogue.templates_gap else 0
+    return 1 if catalogue.gaps or catalogue.list_gaps else 0
 
 
 def _show(args: argparse.Namespace) -> int:
     catalogue = open_catalogue(args.data)
-    if args.id == SET_ID:
-        print(read_templates(args.data / TEMPLATES).as_text())
-        print(f"\nStatus: {catalogue.templates_gap or 'approved'}")
-        return 1 if catalogue.templates_gap else 0
+    if args.id in (SET_ID, WEAK_ID):
+        made = read_templates(args.data / TEMPLATES) if args.id == SET_ID else read_weak_secrets()
+        print(made.as_text())
+        print(f"\nStatus: {catalogue.list_gaps.get(args.id, 'approved')}")
+        return 1 if args.id in catalogue.list_gaps else 0
     entries, _ = read_entries(args.data / "catalogue", source_ids(args.data))
     for entry in entries:
         if entry.id == args.id:
@@ -83,7 +85,7 @@ def _show(args: argparse.Namespace) -> int:
 def _approve(args: argparse.Namespace) -> int:
     entries, _ = read_entries(args.data / "catalogue", source_ids(args.data))
     path = args.data / "approvals.yaml"
-    everything = [*entries, read_templates(args.data / TEMPLATES)]
+    everything = [*entries, read_templates(args.data / TEMPLATES), read_weak_secrets()]
     for approval in approve(path, everything, set(args.ids), args.by, datetime.now(UTC)):
         print(f"{approval.id} version {approval.version} is approved by {approval.by}")
     return 0

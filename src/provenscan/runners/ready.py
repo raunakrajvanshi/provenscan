@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+from provenscan.checks.sqli.templates import SET_ID
+from provenscan.gateway.tokens import WEAK_ID
 from provenscan.library.catalogue import open_catalogue
 
 
@@ -35,8 +37,9 @@ def missing() -> list[str]:
     catalogue = open_catalogue(library())
     if catalogue.gaps:
         found.append(f"{len(catalogue.gaps)} tests aren't approved by a security reviewer")
-    if catalogue.templates_gap:
-        found.append(f"the database test values (SQL-TEMPLATES): {catalogue.templates_gap}")
+    names = {SET_ID: "the database test values", WEAK_ID: "the list of weak secrets"}
+    for name, reason in catalogue.list_gaps.items():
+        found.append(f"{names[name]} ({name}): {reason}")
     if not search().exists():
         found.append("the library's search isn't built (provenscan library build)")
     if not _signed_in():

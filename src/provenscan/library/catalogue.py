@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from provenscan.checks.sqli.templates import SET_ID, TemplateSet, read_templates
+from provenscan.gateway.tokens import WEAK_ID, WeakSecrets, read_weak_secrets
 
 TEMPLATES = "sql_templates.yaml"
 ENTRY_IDS = (
@@ -129,6 +130,7 @@ class Catalogue:
         approvals: Iterable[EntryApproval],
         gaps: Iterable[Gap] = (),
         templates: TemplateSet | None = None,
+        weak_secrets: WeakSecrets | None = None,
     ) -> None:
         approved = {(a.id, a.version, a.digest) for a in approvals}
         seen_before = {approval[0] for approval in approved}
@@ -142,11 +144,14 @@ class Catalogue:
             else:
                 reasons[entry.id] = "not approved by a security reviewer"
         missing = {i: "there is no entry" for i in ENTRY_IDS if i not in self._entries}
-        known = templates and (templates.id, templates.version, templates.digest) in approved
-        self._templates = templates if known else None
-        self.templates_gap = "" if known else "not approved by a security reviewer"
-        if templates and not known and SET_ID in seen_before:
-            self.templates_gap = "changed since it was approved"
+        self.list_gaps: dict[str, str] = {}
+        """Lists that tests need, but that can't be used, and why."""
+        for name, one in {SET_ID: templates, WEAK_ID: weak_secrets}.items():
+            if not one or (one.id, one.version, one.digest) not in approved:
+                self.list_gaps[name] = "not approved by a security reviewer"
+                if one and name in seen_before:
+                    self.list_gaps[name] = "changed since it was approved"
+        self._templates, self._weak_secrets = templates, weak_secrets
         self.gaps = [Gap(id=i, reason=reason) for i, reason in sorted((missing | reasons).items())]
 
     def get(self, entry_id: str) -> CatalogueEntry:
@@ -158,9 +163,15 @@ class Catalogue:
 
     def sql_templates(self) -> TemplateSet:
         """The database tests, only in the exact form that a person approved."""
-        if not self._templates:
-            raise MissingEntry(f"{SET_ID} can't be used: {self.templates_gap}")
+        if not self._templates or SET_ID in self.list_gaps:
+            raise MissingEntry(f"{SET_ID} can't be used: {self.list_gaps[SET_ID]}")
         return self._templates
+
+    def weak_secrets(self) -> WeakSecrets:
+        """The list that JWT-04 compares with. The gateway has its own copy of the same list."""
+        if not self._weak_secrets or WEAK_ID in self.list_gaps:
+            raise MissingEntry(f"{WEAK_ID} can't be used: {self.list_gaps[WEAK_ID]}")
+        return self._weak_secrets
 
     @property
     def entries(self) -> list[CatalogueEntry]:
@@ -174,7 +185,7 @@ def read_approvals(path: Path) -> list[EntryApproval]:
 
 def approve(
     path: Path,
-    entries: Iterable[CatalogueEntry | TemplateSet],
+    entries: Iterable[CatalogueEntry | TemplateSet | WeakSecrets],
     ids: Collection[str],
     by: str,
     at: datetime,
@@ -201,4 +212,5 @@ def open_catalogue(data: Path) -> Catalogue:
     """Read the entries and their approvals from the library's folder."""
     entries, gaps = read_entries(data / "catalogue", source_ids(data))
     approvals = read_approvals(data / "approvals.yaml")
-    return Catalogue(entries, approvals, gaps, read_templates(data / TEMPLATES))
+    templates = read_templates(data / TEMPLATES)
+    return Catalogue(entries, approvals, gaps, templates, read_weak_secrets())

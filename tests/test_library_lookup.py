@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import provenscan.library.catalogue as library_catalogue
 from provenscan.cli import main
 from provenscan.library.catalogue import ENTRY_IDS, MissingEntry, open_catalogue, read_approvals
 
@@ -83,7 +84,7 @@ def test_approving_needs_a_name_and_a_real_entry(
 def test_the_database_templates_are_approved_as_a_whole(
     data: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert run(data, "approve", *ENTRY_IDS, "--by", "Sam Security") == 0
+    assert run(data, "approve", *ENTRY_IDS, "WEAK-SECRETS", "--by", "Sam Security") == 0
     with pytest.raises(MissingEntry, match="SQL-TEMPLATES can't be used: not approved"):
         open_catalogue(data).sql_templates()
     assert run(data, "check") == 1 and run(data, "show", "SQL-TEMPLATES") == 1
@@ -92,6 +93,24 @@ def test_the_database_templates_are_approved_as_a_whole(
     assert run(data, "approve", "SQL-TEMPLATES", "--by", "Sam Security") == 0
     assert run(data, "check") == 0 and run(data, "show", "SQL-TEMPLATES") == 0
     assert open_catalogue(data).sql_templates().which("a'") == "quote-open"
+
+
+def test_the_weak_secrets_are_approved_as_a_whole(
+    data: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert run(data, "approve", *ENTRY_IDS, "SQL-TEMPLATES", "--by", "Sam Security") == 0
+    with pytest.raises(MissingEntry, match="WEAK-SECRETS can't be used: not approved"):
+        open_catalogue(data).weak_secrets()
+    assert run(data, "check") == 1 and run(data, "show", "WEAK-SECRETS") == 1
+    assert "WEAK-SECRETS: not approved" in capsys.readouterr().out
+    assert run(data, "approve", "WEAK-SECRETS", "--by", "Sam Security") == 0
+    assert run(data, "check") == 0 and run(data, "show", "WEAK-SECRETS") == 0
+    approved = open_catalogue(data).weak_secrets()
+    assert 1000 < len(approved.all()) <= 10_000
+    longer = approved.model_copy(update={"words": (*approved.words, "another")})
+    monkeypatch.setattr(library_catalogue, "read_weak_secrets", lambda: longer)
+    with pytest.raises(MissingEntry, match="WEAK-SECRETS can't be used: changed"):
+        open_catalogue(data).weak_secrets()
 
 
 def test_any_change_to_a_template_cancels_the_approval(data: Path) -> None:
@@ -107,4 +126,4 @@ def test_recorded_approvals_are_current() -> None:
     """Approvals in the repository must match the entries and templates as they are now."""
     recorded = read_approvals(DATA / "approvals.yaml")
     catalogue = open_catalogue(DATA)
-    assert len(catalogue.entries) + (not catalogue.templates_gap) == len(recorded)
+    assert len(catalogue.entries) + 2 - len(catalogue.list_gaps) == len(recorded)
