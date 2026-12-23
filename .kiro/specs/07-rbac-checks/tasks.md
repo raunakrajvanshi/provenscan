@@ -2,16 +2,16 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Build the rules
+- [x] 1. Build the rules
   - [x] 1.1 Define and validate the permission table and accounts
     - _Requirements: 1.1, 1.3_
-  - [ ] 1.2 Add the "needs owner decision" result
+  - [x] 1.2 Add the "needs owner decision" result
     - _Requirements: 1.2_
 
-- [ ] 2. Build the comparison
+- [x] 2. Build the comparison
   - [x] 2.1 Generate the grid, including hidden API actions
     - _Requirements: 2.1, 2.3_
-  - [ ] 2.2 Implement `compare` with canary and read-back proof
+  - [x] 2.2 Implement `compare` with canary and read-back proof
     - _Requirements: 3.1, 3.2_
 
 - [ ] 3. Add the checks
