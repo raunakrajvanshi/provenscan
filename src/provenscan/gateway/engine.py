@@ -8,7 +8,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -78,7 +78,7 @@ class Gateway:
         self._records, self._consent, self._accounts = records, consent, accounts
         self._clock, self._resolve, self._sender = clock, resolve, sender
         self._allow_loopback = allow_loopback
-        self._sessions: dict[tuple[str, str], tuple[str, float]] = {}
+        self._sessions: dict[tuple[str, str], tuple[str, float, str]] = {}
         passwords = accounts.accounts.values() if accounts else ()
         self._redact = Redactor(a.password.get_secret_value() for a in passwords)
 
@@ -120,10 +120,12 @@ class Gateway:
         return GatewayRequest(
             run_id=request.run_id, check_id=request.check_id, method=method, url=url,
             headers=headers, as_account=request.as_account if same_origin else None,
+            new_session=request.new_session,
             body=request.body if method == request.method else None,
         )  # fmt: skip
 
     def _one(self, request: GatewayRequest, *, signing_in: bool = False) -> _Outcome:
+        name: str | None = None
         try:
             headers = dict(request.headers)
             if request.as_account:
@@ -131,7 +133,8 @@ class Gateway:
                 early = self._decide(request, signing_in=False, go=False)
                 if isinstance(early, Hold):
                     return _Outcome(self._held(early))
-                headers["Authorization"] = f"Bearer {self._session(request)}"
+                token, name = self._session(request)
+                headers["Authorization"] = f"Bearer {token}"
             passed = self._decide(request, signing_in=signing_in, go=True)
             if isinstance(passed, Hold):
                 return _Outcome(self._held(passed))
@@ -143,7 +146,8 @@ class Gateway:
             no = Blocked("internal-error", "the gateway had a fault, so this wasn't sent")
             return _Outcome(self._blocked(request, no))
         try:
-            return self._send(request, headers, passed)
+            sent = self._send(request, headers, passed)
+            return replace(sent, result=sent.result.model_copy(update={"session": name}))
         except Exception:
             _log.exception("the gateway had a fault after sending")
             no = Blocked("internal-error", "this was sent, but the reply couldn't be recorded")
@@ -211,7 +215,7 @@ class Gateway:
         reply = self._sender(
             passed.address, passed.ip, request.method, headers, body, passed.run.limits
         )
-        if reply.status == 401 and request.as_account:
+        if reply.status == 401 and request.as_account and not request.new_session:
             self._sessions.pop(
                 (request.run_id, request.as_account), None
             )  # sign in afresh next time
@@ -253,14 +257,16 @@ class Gateway:
             seconds=round(reply.seconds, 3),
         )
 
-    def _session(self, request: GatewayRequest) -> str:
-        """Sign in as the alias, or reuse a recent session. The tester never sees the token."""
+    def _session(self, request: GatewayRequest) -> tuple[str, str]:
+        """Sign in as the alias, or reuse a recent session. The tester never sees the token.
+
+        Return the token, and a name for the session that the tester may see."""
         alias = request.as_account or ""
         key = (request.run_id, alias)
         now = self._now()
-        token, until = self._sessions.get(key, ("", 0.0))
-        if token and now < until:
-            return token
+        token, until, name = self._sessions.get(key, ("", 0.0, ""))
+        if token and now < until and not request.new_session:
+            return token, name
         if self._accounts is None or alias not in self._accounts.accounts:
             raise Blocked("account", "there is no test account with this alias")
         account, how = self._accounts.accounts[alias], self._accounts.sign_in
@@ -282,8 +288,10 @@ class Gateway:
         except (AssertionError, ValueError, KeyError, TypeError):
             raise Blocked("account", f"the target didn't sign in {alias}") from None
         self._redact.learn(token)
-        self._sessions[key] = (token, now + SESSION_SECONDS)
-        return token
+        name = f"S-{uuid.uuid4().hex[:8]}"
+        if not request.new_session:
+            self._sessions[key] = (token, now + SESSION_SECONDS, name)
+        return token, name
 
     # Recording
 
@@ -300,6 +308,7 @@ class Gateway:
         return {
             "check": request.check_id,
             "account": request.as_account,
+            "new_session": request.new_session,
             "method": request.method,
             "url": clean(request.url),
             "headers": {

@@ -1,10 +1,12 @@
 import json
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
+from functools import partial
 from pathlib import Path
 
 import pytest
 
+from provenscan.gateway.scope import Address
 from provenscan.gateway.sender import Reply, Sender
 from tests.consent_samples import OWNER
 from tests.gateway_world import PASSWORD, TOKEN, Live
@@ -59,6 +61,34 @@ def test_a_rejected_session_is_replaced_on_the_next_request(live: Live, target: 
     live.ask("/me", as_account="nurse")
     live.ask("/me", as_account="nurse")
     assert target.paths == ["POST /login", "GET /me"] * 2
+
+
+def test_a_fresh_sign_in_leaves_the_kept_session_alone(live: Live, target: Site) -> None:
+    """A check for old sessions needs both, and must be able to tell them apart."""
+    tokens = iter(["opaque-session-1", "opaque-session-2", "opaque-session-3"])
+    replies = {"/login": lambda: json.dumps({"access_token": next(tokens)}).encode()}
+
+    def answer(
+        address: Address, _ip: str, _m: str, headers: Mapping[str, str], *_: object
+    ) -> Reply:
+        if address.path in replies:
+            return Reply(200, 0.01, {}, replies[address.path]())
+        used.append(headers["Authorization"])
+        return Reply(401 if address.path == "/no" else 200, 0.01, {}, b"ok")
+
+    used: list[str] = []
+    live.gateway._sender = answer  # type: ignore[assignment, attr-defined]
+    ask = partial(live.ask, "/me", as_account="nurse")
+    names = [ask().session, ask(new_session=True).session, ask().session]
+    assert names[0] and names[0] == names[2] != names[1]
+    live.ask("/no", as_account="nurse", new_session=True)  # its 401 says nothing about the kept one
+    assert ask().session == names[0]
+    assert [text.removeprefix("Bearer opaque-session-") for text in used] == list("12131")
+    assert "opaque-session" not in json.dumps([live.log(), names])
+
+
+def test_a_signed_out_request_has_no_session(live: Live, target: Site) -> None:
+    assert live.ask("/me").session is None
 
 
 def test_accounts_are_not_used_for_requests_that_would_be_refused(live: Live, target: Site) -> None:

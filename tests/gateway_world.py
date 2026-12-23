@@ -1,5 +1,6 @@
 """A gateway with a real consent store, a clock the test controls and real local web servers."""
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -52,13 +53,16 @@ class Live(World):
 
     def __init__(
         self, folder: Path, port: int, *, sender: Sender = send,
-        **details: Any,  # noqa: ANN401
+        people: Mapping[str, tuple[str, str]] | None = None, **details: Any,  # noqa: ANN401
     ) -> None:  # fmt: skip
         super().__init__(folder, port, **details)
         self.url = f"http://app:{port}"
         accounts = Accounts(
             sign_in=SignIn(url=f"{self.url}/login"),
-            accounts={"nurse": Account(username="nurse.1", password=SecretStr(PASSWORD))},
+            accounts={
+                alias: Account(username=name, password=SecretStr(password))
+                for alias, (name, password) in (people or {"nurse": ("nurse.1", PASSWORD)}).items()
+            },
         )
         self.gateway = Gateway(
             self.records, self.consent, accounts, clock=lambda: self.now,

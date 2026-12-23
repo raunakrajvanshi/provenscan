@@ -25,6 +25,8 @@ class GatewayRequest(BaseModel):
     run_id: Name
     check_id: Name
     as_account: Name | None = None
+    new_session: bool = False
+    """Sign in again just for this request. The account's kept session stays as it is."""
     method: Annotated[str, StringConstraints(pattern=r"^[A-Z]{1,16}$")]
     url: str = Field(max_length=8000)
     headers: dict[str, str] = Field(default_factory=dict, max_length=50)
@@ -51,6 +53,8 @@ class GatewayResult(BaseModel):
     reason: str
     evidence_id: str | None = None
     hold_id: str | None = None
+    session: str | None = None
+    """A name for the session that was used, so that two requests can be compared. No secret."""
     response: SafeResponse | None = None
 
 
