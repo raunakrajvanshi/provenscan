@@ -4,12 +4,13 @@ Rules run in a fixed order: stop state, consent, scope, method, limits, approval
 ends it. Any fault is also a "no".
 """
 
+import ipaddress
 import json
 import logging
 import secrets
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,13 +19,14 @@ from pydantic import ValidationError
 from provenscan.consent.service import ConsentService
 from provenscan.gateway import approvals, limits, risk
 from provenscan.gateway.accounts import Account, Accounts, SignIn
-from provenscan.gateway.addresses import Resolver, approved_address, look_up
+from provenscan.gateway.addresses import Resolver, approved_address, look_up, pin
 from provenscan.gateway.models import (
     Blocked,
     GatewayRequest,
     GatewayResult,
     SafeResponse,
     SignInAttempt,
+    TokenInfo,
 )
 from provenscan.gateway.records import Hold, Records, Run, Session
 from provenscan.gateway.redaction import GONE, Redactor
@@ -37,6 +39,7 @@ from provenscan.gateway.scope import (
     parse_url,
 )
 from provenscan.gateway.sender import Reply, Sender, redirect, send
+from provenscan.gateway.tokens import ForgeError, OwnKey, describe, forge
 
 MAX_REDIRECTS = 5
 SESSION_SECONDS = 5 * 60
@@ -65,6 +68,14 @@ class _Outcome:
     reply: Reply | None = None
 
 
+@dataclass(frozen=True)
+class _Kept:
+    """A session's token. It never leaves this process, except to the target."""
+
+    text: str = field(repr=False)
+    info: TokenInfo | None
+
+
 class Gateway:
     def __init__(
         self,
@@ -81,7 +92,8 @@ class Gateway:
         self._clock, self._resolve, self._sender = clock, resolve, sender
         self._allow_loopback = allow_loopback
         self._sessions: dict[tuple[str, str], tuple[str, float, str]] = {}
-        self._opened: dict[tuple[str, str], str] = {}
+        self._opened: dict[tuple[str, str], _Kept] = {}
+        self._keys: dict[str, OwnKey] = {}
         passwords = accounts.accounts.values() if accounts else ()
         self._redact = Redactor(a.password.get_secret_value() for a in passwords)
 
@@ -125,6 +137,7 @@ class Gateway:
             headers=headers, as_account=request.as_account if same_origin else None,
             new_session=request.new_session and same_origin,
             session=request.session if same_origin else None,
+            forge=request.forge if same_origin and method in ("GET", "HEAD") else None,
             body=request.body if method == request.method else None,
         )  # fmt: skip
 
@@ -140,9 +153,12 @@ class Gateway:
                 token, name = self._session(request)
                 headers["Authorization"] = f"Bearer {token}"
             if request.session:
-                if not (token := self._opened.get((request.run_id, request.session))):
-                    raise Blocked("account", "no attempt in this run opened a session of this name")
-                name, headers["Authorization"] = request.session, f"Bearer {token}"
+                name, token = request.session, self._kept(request.run_id, request.session).text
+                if request.forge:
+                    # Don't make or publish anything for a request that the rules would refuse.
+                    self._decide(request, signing_in=False, go=False)
+                    token = self._forged(request, token)
+                headers["Authorization"] = f"Bearer {token}"
             if request.attempt:
                 headers["Content-Type"] = "application/json"
             passed = self._decide(request, signing_in=signing_in, go=True)
@@ -157,9 +173,11 @@ class Gateway:
             return _Outcome(self._blocked(request, no))
         try:
             sent = self._send(request, headers, passed)
-            if request.attempt:
-                return sent
-            return replace(sent, result=sent.result.model_copy(update={"session": name}))
+            if not (request.attempt or request.keep_token):
+                sent = replace(sent, result=sent.result.model_copy(update={"session": name}))
+            kept = self._opened.get((request.run_id, sent.result.session or ""))
+            about = {"token": kept.info if kept else None}
+            return replace(sent, result=sent.result.model_copy(update=about))
         except Exception:
             _log.exception("the gateway had a fault after sending")
             no = Blocked("internal-error", "this was sent, but the reply couldn't be recorded")
@@ -180,8 +198,12 @@ class Gateway:
         self, request: GatewayRequest, *, signing_in: bool, go: bool
     ) -> _Passed | Hold | None:
         """Apply every rule. With `go`, also log and count the request, so it must then be sent."""
-        with self._records.open() as db:
-            run = self._running(db, request.run_id)
+        try:
+            with self._records.open() as db:
+                run = self._running(db, request.run_id)
+        except Blocked:
+            self._forget(request.run_id)
+            raise
         with self._records.open() as db:
             approvals.expire(db, self._now())
         decision = check_consent(self._consent, run.consent_id)
@@ -236,7 +258,8 @@ class Gateway:
             self._sessions.pop(
                 (request.run_id, request.as_account), None
             )  # sign in afresh next time
-        opened = self._open_session(request.run_id, reply) if request.attempt else None
+        opens = request.attempt or request.keep_token
+        opened = self._open_session(request.run_id, reply) if opens else None
         response = self._safe(reply) if reply.status is not None else None
         failed = reply.status is None or reply.status >= 500
         with self._records.open() as db:
@@ -288,7 +311,7 @@ class Gateway:
                            attempt.password_field: password})  # fmt: skip
 
     def _open_session(self, run_id: str, reply: Reply) -> str | None:
-        """Keep the token of an attempt that worked, and give the session a harmless name."""
+        """Keep the token in a reply, and give the session a harmless name."""
         assert self._accounts is not None
         try:
             token = json.loads(reply.body)[self._accounts.sign_in.token_field]
@@ -296,10 +319,60 @@ class Gateway:
             return None
         if reply.status is None or reply.status >= 300 or not isinstance(token, str) or not token:
             return None
+        return self._keep(run_id, token)
+
+    # Tokens
+
+    def _keep(self, run_id: str, token: str) -> str:
         self._redact.learn(token)
+        with self._records.open() as db:
+            going = {run.id for run in db.runs() if run.state in ("running", "paused")}
+        for old in {run for run, _ in self._opened} - going - {run_id}:
+            self._forget(old)
         name = f"S-{uuid.uuid4().hex[:8]}"
-        self._opened[run_id, name] = token
+        self._opened[run_id, name] = _Kept(token, describe(token, self._now()))
         return name
+
+    def _kept(self, run_id: str, name: str) -> _Kept:
+        if not (kept := self._opened.get((run_id, name))):
+            raise Blocked("account", "this run opened no session of this name")
+        return kept
+
+    def _forget(self, run_id: str) -> None:
+        """Wipe a run's tokens and keys. They were only ever in memory."""
+        self._keys.pop(run_id, None)
+        for sessions in (self._opened, self._sessions):
+            for key in [key for key in sessions if key[0] == run_id]:
+                sessions.pop(key, None)
+
+    def _forged(self, request: GatewayRequest, token: str) -> str:
+        assert request.forge
+        how, host = request.forge, self._accounts.key_host if self._accounts else ""
+        other = self._kept(request.run_id, how.identity).text if how.identity else ""
+        key = self._keys.setdefault(request.run_id, OwnKey()) if how.kind == "own-key" else None
+        try:
+            made = forge(token, how, other=other, own_key=key, key_host=host)
+        except ForgeError as error:
+            raise Blocked("forge", str(error)) from None
+        for path, content in made.publish.items():
+            self._publish(request.run_id, host, path, content)
+        self._redact.learn(made.text)
+        return made.text
+
+    def _publish(self, run_id: str, host: str, path: str, content: bytes) -> None:
+        """Put our own public key on our own key host, which must be on a private network."""
+        address = parse_url(host.rstrip("/") + path)
+        ip = pin(address.host, address.port, self._resolve, allow_loopback=self._allow_loopback)[0]
+        if not ipaddress.ip_address(ip).is_private:
+            raise Blocked("forge", "the key host isn't on a private network")
+        with self._records.open() as db:
+            limits = self._running(db, run_id).limits
+            db.log(self._now(), "publish", run=run_id, where=address.origin, bytes=len(content))
+        reply = self._sender(address, ip, "PUT", {}, content, limits)
+        if reply.status is None or reply.status >= 300:
+            raise Blocked("forge", "the key host didn't take the test key")
+
+    # Signing in
 
     def _session(self, request: GatewayRequest) -> tuple[str, str]:
         """Sign in as the alias, or reuse a recent session. The tester never sees the token.
@@ -329,8 +402,7 @@ class Gateway:
             assert isinstance(token, str) and token
         except (AssertionError, ValueError, KeyError, TypeError):
             raise Blocked("account", f"the target didn't sign in {alias}") from None
-        self._redact.learn(token)
-        name = f"S-{uuid.uuid4().hex[:8]}"
+        name = self._keep(request.run_id, token)
         if not request.new_session:
             self._sessions[key] = (token, now + SESSION_SECONDS, name)
         return token, name
@@ -353,6 +425,8 @@ class Gateway:
             "new_session": request.new_session,
             "attempt": request.attempt.model_dump() if request.attempt else None,
             "session": request.session,
+            "keep_token": request.keep_token,
+            "forge": request.forge.model_dump(exclude_defaults=True) if request.forge else None,
             "method": request.method,
             "url": clean(request.url),
             "headers": {

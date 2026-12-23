@@ -31,6 +31,45 @@ class SignInAttempt(BaseModel):
     password_field: str = Field(default="password", max_length=100)
 
 
+class Forge(BaseModel):
+    """Change a kept token before it's sent. The gateway does it, and never shows the result."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    kind: Literal[
+        "not-a-token", "random-signature", "no-signature", "public-key", "edited", "weak-secret",
+        "own-key",
+    ]  # fmt: skip
+    spelling: Literal["none", "None", "NONE", "nOnE"] = "none"
+    """no-signature: how the header writes it."""
+    key: str = Field(default="", max_length=10_000)
+    """public-key: the exact text of the product's own public key. Everybody may know it."""
+    identity: Name | None = None
+    """edited: a session of the test account that the token should name instead."""
+    digest: str = Field(default="", max_length=64)
+    """weak-secret: the exact list that a reviewer approved."""
+    via: Literal["nothing", "jwk", "jku", "x5u", "kid"] = "nothing"
+    """own-key: how the header points to our key."""
+
+
+class TokenInfo(BaseModel):
+    """What the tester may know about a token. No part of the token, and no secret."""
+
+    model_config = ConfigDict(frozen=True)
+
+    alg: str
+    header: tuple[str, ...]
+    claims: tuple[str, ...]
+    """Names only."""
+    key_id: str = ""
+    issuer: str = ""
+    audience: tuple[str, ...] = ()
+    lasts: float | None = None
+    """Seconds from its issue to its end."""
+    weak_secret: bool = False
+    """Its secret is on the list of weak ones. Which one it is stays in the gateway."""
+
+
 class GatewayRequest(BaseModel):
     """One request, by account alias. The gateway adds the credential."""
 
@@ -47,7 +86,11 @@ class GatewayRequest(BaseModel):
     body: str | None = None
     attempt: SignInAttempt | None = None
     session: Name | None = None
-    """Use the session that an attempt in this run opened."""
+    """Use a session that this run opened, by its name."""
+    keep_token: bool = False
+    """The reply holds a new token. Keep it, and give it a name like any other session."""
+    forge: Forge | None = None
+    """Send a changed copy of the session's token."""
 
     @model_validator(mode="after")
     def _one_identity(self) -> "GatewayRequest":
@@ -57,6 +100,12 @@ class GatewayRequest(BaseModel):
             raise ValueError("an attempt is a POST, and the gateway writes its body")
         if self.new_session and not self.as_account:
             raise ValueError("only an account can sign in again")
+        if (self.keep_token or self.forge) and not self.session:
+            raise ValueError("this needs a session")
+        if self.forge and self.method not in ("GET", "HEAD"):
+            raise ValueError("a changed token is only sent with a request that reads")
+        if self.keep_token and self.forge:
+            raise ValueError("a changed token can't be used to get a new one")
         return self
 
 
@@ -81,7 +130,9 @@ class GatewayResult(BaseModel):
     evidence_id: str | None = None
     hold_id: str | None = None
     session: str | None = None
-    """A name for the session that was used, so that two requests can be compared. No secret."""
+    """A name for the session that was used or opened. It's harmless, and works in this run only."""
+    token: TokenInfo | None = None
+    """About that session's token, if it's a JSON Web Token."""
     response: SafeResponse | None = None
 
 

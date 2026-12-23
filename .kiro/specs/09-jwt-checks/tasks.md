@@ -2,12 +2,12 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Build the token tools
-  - [ ] 1.1 Add the token store and references
+- [x] 1. Build the token tools
+  - [x] 1.1 Add the token store and references
     - _Requirements: 4.4, 2.2_
-  - [ ] 1.2 Implement the forge for JWT-01 to JWT-03
+  - [x] 1.2 Implement the forge for JWT-01 to JWT-03
     - _Requirements: 1.1, 1.2, 1.3_
-  - [ ] 1.3 Implement header changes with the lab key host
+  - [x] 1.3 Implement header changes with the lab key host
     - _Requirements: 1.4_
 
 - [ ] 2. Build the controls

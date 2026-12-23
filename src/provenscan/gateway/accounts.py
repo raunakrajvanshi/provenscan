@@ -27,6 +27,9 @@ class SignIn(_Strict):
 class Accounts(_Strict):
     sign_in: SignIn
     accounts: dict[str, Account] = Field(min_length=1)
+    key_host: str = ""
+    """Our own server on the test network, such as http://keyhost:8081, where JWT-05 puts its test
+    key. The gateway writes to it, and the product may read from it."""
 
 
 def load_accounts(path: Path) -> Accounts:

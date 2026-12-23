@@ -53,11 +53,13 @@ class Live(World):
 
     def __init__(
         self, folder: Path, port: int, *, sender: Sender = send,
-        people: Mapping[str, tuple[str, str]] | None = None, **details: Any,  # noqa: ANN401
+        people: Mapping[str, tuple[str, str]] | None = None, key_host: str = "",
+        **details: Any,  # noqa: ANN401
     ) -> None:  # fmt: skip
         super().__init__(folder, port, **details)
         self.url = f"http://app:{port}"
         accounts = Accounts(
+            key_host=key_host,
             sign_in=SignIn(url=f"{self.url}/login"),
             accounts={
                 alias: Account(username=name, password=SecretStr(password))

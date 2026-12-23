@@ -178,7 +178,12 @@ def gateway_accounts(seed_value: int) -> str:
         a.alias: {"username": a.username, "password": a.password} for a in seed.accounts(seed_value)
     }
     return yaml.safe_dump(
-        {"sign_in": {"url": "http://app:8080/auth/login"}, "accounts": accounts}, sort_keys=False
+        {
+            "sign_in": {"url": "http://app:8080/auth/login"},
+            "key_host": "http://keyhost:8081",
+            "accounts": accounts,
+        },
+        sort_keys=False,
     )
 
 
