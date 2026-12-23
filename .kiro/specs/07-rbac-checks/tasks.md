@@ -9,7 +9,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.2_
 
 - [ ] 2. Build the comparison
-  - [ ] 2.1 Generate the grid, including hidden API actions
+  - [x] 2.1 Generate the grid, including hidden API actions
     - _Requirements: 2.1, 2.3_
   - [ ] 2.2 Implement `compare` with canary and read-back proof
     - _Requirements: 3.1, 3.2_
