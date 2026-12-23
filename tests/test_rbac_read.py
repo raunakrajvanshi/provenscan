@@ -55,7 +55,7 @@ def test_a_flaw_is_repeated_and_keeps_its_evidence(tmp_path: Path) -> None:
     [candidate] = world.ledger().candidates(world.live.run)
     assert candidate.proven and candidate.evidence_ids == tuple(check["evidence_ids"])
     steps = read_trace(tmp_path / "data/traces", world.live.run)
-    assert [s for s in steps if s["event"] == "access case" and s["result"]["proven"]]
+    assert [s for s in steps if s["event"] == "case" and s["result"]["proven"]]
 
 
 Change = Callable[[str, str, int, Any, int], tuple[int, Any]]

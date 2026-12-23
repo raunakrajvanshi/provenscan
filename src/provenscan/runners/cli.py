@@ -55,6 +55,9 @@ def run(args: argparse.Namespace) -> int:
             print("\n".join(map(_line, jobs)))
             print(f"coverage: {_ledger().coverage(args.run)}")
             for check in _ledger().checks(args.run):
+                if check["verdict"] == "skipped":
+                    print(f"{check['entry_id']}  skipped: {check['what']!r}. {check['reason']!r}")
+                    continue
                 verdict = f"{check['verdict']}{' (proven)' if check['proven'] else ''}"
                 print(f"{check['case_id']}  {verdict}: {check['what']!r}. {check['reason']!r}")
             for left in _ledger().leftovers(args.run):

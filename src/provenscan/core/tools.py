@@ -67,18 +67,22 @@ class CompareReplies(_Arguments):
     marker: str = Field(default="", description="Text to look for in both bodies", max_length=500)
 
 
-class ListAccessCases(_Arguments):
+class ListCases(_Arguments):
     pass
 
 
-class CheckAccess(_Arguments):
+class CheckCases(_Arguments):
     cases: list[str] = Field(min_length=1, max_length=20, description="Case IDs from the list")
     query: dict[str, str] = Field(
-        default_factory=dict, description="Better values for the page's required query fields"
+        default_factory=dict, description="RBAC: better values for the page's required query fields"
     )
     body: str | None = Field(
         default=None, max_length=5000,
-        description="JSON fields for creating the test record, if the simple ones were refused",
+        description="RBAC: JSON fields for the test record, if the simple ones were refused",
+    )  # fmt: skip
+    value: str | None = Field(
+        default=None, max_length=60,
+        description="SQLI: an ordinary value that finds something, such as a name or a code",
     )  # fmt: skip
 
 
@@ -135,15 +139,15 @@ OFFERED: dict[str, tuple[type[BaseModel], str]] = {
         CompareReplies,
         "Compare two replies exactly: status, body, length, time, and whether each has a marker.",
     ),
-    "list_access_cases": (
-        ListAccessCases,
-        "For an RBAC test: list the cases that code worked out from the permission table, and the"
-        " routes that it couldn't place.",
+    "list_cases": (
+        ListCases,
+        "For an RBAC or SQLI test: list the cases that code worked out from the owner's documents,"
+        " and what it can't test.",
     ),
-    "check_access": (
-        CheckAccess,
-        "For an RBAC test: let code carry out cases, judge them and clean up. It also records any"
-        " finding.",
+    "check_cases": (
+        CheckCases,
+        "For an RBAC or SQLI test: let code carry out cases, judge them and clean up. It also"
+        " records any finding.",
     ),
     "place_route": (
         PlaceRoute,
@@ -166,9 +170,9 @@ def address(base_url: str, path: str, query: dict[str, str], off_limits: tuple[s
         raise ToolFault("the path must start with / and can't name a host")
     plain, mark, tail = path.partition("?")
     url = base_url + quote(plain, safe=_PATH)
-    encoded = "&".join(
-        part for part in (quote(tail, safe=_PATH + "?"), urlencode(query, quote_via=quote)) if part
-    )
+    # Brackets stay as they are, so the gateway can read how long a database is asked to wait.
+    pairs = urlencode(query, quote_via=quote, safe="()")
+    encoded = "&".join(part for part in (quote(tail, safe=_PATH + "?"), pairs) if part)
     url += f"?{encoded}" if encoded else mark
     try:
         base = parse_url(base_url)

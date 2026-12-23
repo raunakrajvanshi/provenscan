@@ -12,12 +12,12 @@ from provenscan.runners.langchain_runner import LangChainRunner
 from tests.agent_world import AgentWorld, Script, ScriptedModel, finish, get, in_turn, says
 from tests.clinic_world import ClinicWorld, Refused
 
-LIST: tuple[str, dict[str, Any]] = ("list_access_cases", {})
+LIST: tuple[str, dict[str, Any]] = ("list_cases", {})
 STUCK = finish("blocked", "I only wanted to look at one case.")
 
 
 def check(*cases: str, **more: Any) -> tuple[str, dict[str, Any]]:  # noqa: ANN401
-    return "check_access", {"cases": list(cases), **more}
+    return "check_cases", {"cases": list(cases), **more}
 
 
 def place(route: str, resource: str, action: str) -> tuple[str, dict[str, Any]]:
@@ -65,11 +65,11 @@ def test_a_test_cannot_be_completed_while_cases_are_untried(tmp_path: Path) -> N
     assert "does apply" in told[5] and "not in this test's list" in told[6]
 
 
-def test_these_tools_are_only_for_access_tests(tmp_path: Path) -> None:
+def test_these_tools_are_only_for_tests_that_code_can_carry_out(tmp_path: Path) -> None:
     world = AgentWorld(tmp_path)
     world.go(says(LIST), says(check("RBAC-01.1")), says(get()), says(finish()))
     told = [str(m.content) for m in world.model.seen[-1] if m.type == "tool"]
-    assert all("only for the RBAC tests" in text for text in told[:2])
+    assert all("only for the RBAC and SQLI tests" in text for text in told[:2])
 
 
 def test_a_route_that_the_ai_placed_gives_a_claim_and_not_a_proven_finding(tmp_path: Path) -> None:

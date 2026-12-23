@@ -19,9 +19,9 @@ async def drive(session: JobSession) -> None:
     if not session.has_checks:
         session.give_up("code has no checks of its own for this test yet")
         return
-    await session.call("list_access_cases", {})
+    await session.call("list_cases", {})
     for case in session.case_ids:
-        await session.call("check_access", {"cases": [case]})
+        await session.call("check_cases", {"cases": [case]})
     if session.case_ids:
         reason = "Code carried out every case that it could work out."
         await session.call("finish_test", {"status": "completed", "reason": reason})

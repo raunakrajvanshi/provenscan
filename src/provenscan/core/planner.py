@@ -196,8 +196,10 @@ class Ledger:
         self._db.execute("INSERT INTO leftovers VALUES (?, ?, ?)", (run_id, entry_id, what))
 
     def clear_leftover(self, run_id: str, entry_id: str, what: str) -> None:
+        """Forget the newest one. An older one with the same text is still there."""
         self._db.execute(
-            "DELETE FROM leftovers WHERE run_id = ? AND entry_id = ? AND what = ?",
+            "DELETE FROM leftovers WHERE rowid = (SELECT max(rowid) FROM leftovers"
+            " WHERE run_id = ? AND entry_id = ? AND what = ?)",
             (run_id, entry_id, what),
         )
 

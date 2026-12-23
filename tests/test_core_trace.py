@@ -24,7 +24,7 @@ def test_every_step_is_recorded_under_the_run(tmp_path: Path) -> None:
         "model call", "tool call", "job ended", "run ended",
     ]  # fmt: skip
     assert {step["run"] for step in steps} == {world.live.run}
-    assert {step["test"] for step in steps[1:-1]} == {"SQLI-03"}
+    assert {step["test"] for step in steps[1:-1]} == {"JWT-03"}
     model, tool, refused = steps[2], steps[3], steps[5]
     assert (model["input_tokens"], model["output_tokens"], model["stop"]) == (100, 10, "tool_use")
     assert model["text"] == "First, read a note." and model["seconds"] >= 0

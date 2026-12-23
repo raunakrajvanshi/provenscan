@@ -59,6 +59,8 @@ class Clinic:
         self.passwords = {a.username: a.password for a in seed.accounts(number)}
         self.sessions: dict[str, Session] = {}
         self.arrived: list[str] = []
+        self.waited = 0.0
+        """Seconds that the last reply took longer than usual."""
         self.changed_themselves: set[str] = set()
         self.broken: set[str] = set()
         """Requests that fail with status 500, such as `DELETE /prescriptions`."""
@@ -77,7 +79,7 @@ class Clinic:
         first, _, rest = path.strip("/").partition("/")
         plain = {self.names.path(name).strip("/"): name for name in (
             "appointments", "notes", "patients", "prescriptions", "audit", "exports", "roster",
-            "directory", "me", "users",
+            "directory", "me", "users", "doctors", "clinics", "availability",
         )}.get(first)  # fmt: skip
         if not plain:
             return 404, {"detail": "Not found"}
@@ -85,7 +87,8 @@ class Clinic:
             shown = getattr(self, f"{method.lower()}_{plain}")(me, session, rest, body)
             return (204, "") if shown is None else (200, self.show(shown))
         except (Refused, AttributeError) as no:
-            return (no.status if isinstance(no, Refused) else 405), {"detail": "No"}
+            status = no.status if isinstance(no, Refused) else 405
+            return status, {"detail": getattr(no, "detail", "No")}
 
     def sign_in(self, body: Row) -> str:
         assert self.passwords[body["username"]] == body["password"]
@@ -215,23 +218,31 @@ class Clinic:
 class ClinicWorld:
     """The stand-in clinic behind a real gateway with real consent, tested without an AI."""
 
-    def __init__(self, folder: Path, *flaws: str, number: int = 0) -> None:
-        self.folder, self.clinic = folder, Clinic(*flaws, number=number)
+    def __init__(
+        self, folder: Path, *flaws: str, number: int = 0, clinic: Clinic | None = None,
+        entries: tuple[str, ...] = ENTRIES,
+    ) -> None:  # fmt: skip
+        self.folder, self.clinic = folder, clinic or Clinic(*flaws, number=number)
+        self.entries = entries
         self.pack, self.approving = pack(number), True
         self.waits: list[float] = []
         people = {a.alias: (a.username, a.password) for a in seed.accounts(number)}
         self.live = Live(folder, 8080, sender=self._send, people=people)
-        self.library = library_world.World(folder, ENTRIES).library
+        self.library = library_world.World(folder, entries).library
 
     def _send(
         self, address: Address, _ip: str, method: str, headers: Mapping[str, str],
         body: bytes | None, _limits: Limits,
     ) -> Reply:  # fmt: skip
+        self.before(address.sent)
         token = {k.lower(): v for k, v in headers.items()}.get("authorization", "")
         status, shown = self.clinic.answer(
             method, address.path, token.removeprefix("Bearer "), json.loads(body or b"{}")
         )
-        return Reply(status, 0.01, {}, json.dumps(shown).encode())
+        return Reply(status, 0.01 + self.clinic.waited, {}, json.dumps(shown).encode())
+
+    def before(self, sent: str) -> None:
+        """Called with the whole address of each request, before it's answered."""
 
     async def ask(self, request: dict[str, Any]) -> GatewayResult:
         self.live.wait(1)
@@ -243,7 +254,7 @@ class ClinicWorld:
     def job(self, *entries: str, **more: Any) -> RunJob:  # noqa: ANN401
         details: dict[str, Any] = {
             "run_id": self.live.run, "app": "clinic", "base_url": "http://app:8080",
-            "pack": self.pack, "entries": entries or ENTRIES, "ask": self.ask,
+            "pack": self.pack, "entries": entries or self.entries, "ask": self.ask,
         }  # fmt: skip
         return RunJob(**(details | more))
 

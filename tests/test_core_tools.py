@@ -1,4 +1,4 @@
-"""The AI has seven tools and nothing else, and each one checks what it's asked."""
+"""The AI has ten tools and nothing else, and each one checks what it's asked."""
 
 import ast
 import asyncio
@@ -19,7 +19,7 @@ SOURCE = Path(__file__).parent.parent / "src/provenscan"
 BASE = "http://app:8080"
 ALLOWED = {
     "look_up_test", "search_library", "send_request", "read_evidence", "compare_replies",
-    "list_access_cases", "check_access", "place_route", "report_finding", "finish_test",
+    "list_cases", "check_cases", "place_route", "report_finding", "finish_test",
 }  # fmt: skip
 
 
@@ -217,7 +217,7 @@ def test_a_finding_needs_real_evidence_and_a_control(world: AgentWorld) -> None:
     assert "control_evidence_ids" in told[0] and "isn't a reply from this test" in told[1]
     assert told[2].startswith("Recorded")
     [finding] = result.findings
-    assert (finding.entry_id, finding.endpoint) == ("SQLI-03", "GET /notes/{id}")
+    assert (finding.entry_id, finding.endpoint) == ("JWT-03", "GET /notes/{id}")
     [candidate] = world.ledger().candidates(world.live.run)
     assert candidate.claim == "The nurse reads a note with [removed]."
     assert finding.proven is False  # only code that repeats it may say otherwise
@@ -252,7 +252,7 @@ def test_not_applicable_keeps_its_evidence_for_the_reviewer(world: AgentWorld) -
 
 
 def test_the_library_gives_only_approved_tests(world: AgentWorld) -> None:
-    told = results(world, ("look_up_test", {"entry_id": "SQLI-03"}),
+    told = results(world, ("look_up_test", {"entry_id": "JWT-03"}),
                    ("look_up_test", {"entry_id": "JWT-02"}),
                    ("search_library", {"query": "session after sign out"}), get())  # fmt: skip
     assert "Safe steps" in told[0] and "not approved" in told[1]

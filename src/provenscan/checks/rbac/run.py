@@ -2,14 +2,10 @@
 
 import asyncio
 import json
-import secrets
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
-from typing import Any, Protocol, cast
+from dataclasses import replace
 from urllib.parse import quote
-
-from pydantic import BaseModel, ConfigDict
 
 from provenscan.checks.rbac.api import Route
 from provenscan.checks.rbac.compare import (
@@ -22,74 +18,27 @@ from provenscan.checks.rbac.compare import (
     data,
     pairs,
 )
-from provenscan.checks.rbac.grid import (
-    AccessCase,
-    Grid,
-    Record,
-    build_grid,
-    number,
-    sort_hidden,
-)
+from provenscan.checks.rbac.grid import AccessCase, Grid, build_grid, number, sort_hidden
 from provenscan.checks.rbac.table import Access, Account
+from provenscan.checks.shared import (
+    CheckResult,
+    Hints,
+    Leftovers,
+    Notes,
+    Send,
+    Sent,
+    Worker,
+    as_dict,
+    new_mark,
+)
 from provenscan.core.tools import NotSent, ToolFault
-from provenscan.gateway.models import SafeResponse
 
 NOBODY, NOTHING = 987_654_321, "no-such-record"
 _GONE = (404, 410)
 
 
-@dataclass(frozen=True)
-class Sent:
-    evidence_id: str
-    response: SafeResponse
-    session: str = ""
-
-
-class Send(Protocol):
-    async def __call__(
-        self, method: str, path: str, *, query: Mapping[str, str] | None = None,
-        account: str | None = None, body: str | None = None, new_session: bool = False,
-    ) -> Sent:  # fmt: skip
-        """Send through the gateway. Raises `ToolFault` if there's no reply."""
-        ...
-
-
-class Leftovers(Protocol):
-    """Changes that haven't been undone. Written before each change, in case we're cut off."""
-
-    def add(self, text: str) -> None: ...
-
-    def clear(self, text: str) -> None: ...
-
-
-class CheckResult(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    case_id: str
-    entry_id: str
-    what: str
-    endpoint: str
-    accounts: tuple[str, ...]
-    verdict: Verdict
-    reason: str
-    evidence_ids: tuple[str, ...] = ()
-    control_evidence_ids: tuple[str, ...] = ()
-    proven: bool = False
-    """The proof worked twice, the controls held, and the rule came from the owner."""
-
-
-@dataclass
-class _Notes:
-    proof: list[str] = field(default_factory=list[str])
-    control: list[str] = field(default_factory=list[str])
-
-
 def _verdict(verdict: Verdict, reason: str) -> AccessVerdict:
     return AccessVerdict(verdict=verdict, reason=reason)
-
-
-def _dict(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
 
 
 def _at(route: Route, key: object) -> str:
@@ -97,22 +46,15 @@ def _at(route: Route, key: object) -> str:
     return route.path.replace("{" + name + "}", quote(str(key), safe=""))
 
 
-def _mark() -> str:
-    """Harmless text that nobody else could have written."""
-    return f"PS-{secrets.token_hex(5).upper()}"
-
-
-class Checker:
+class Checker(Worker):
     def __init__(
         self, access: Access, routes: list[Route], send: Send, leftovers: Leftovers,
         pause: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:  # fmt: skip
-        self.access, self.routes = access, routes
-        self._send, self._left, self._pause = send, leftovers, pause
-        self._notes = _Notes()
+        super().__init__(access, routes, send, leftovers)
+        self._pause = pause
         self.grid: Grid = build_grid(access, routes)
         self.cases: dict[str, AccessCase] = {}
-        self.results: dict[str, CheckResult] = {}
 
     # Choosing
 
@@ -133,20 +75,10 @@ class Checker:
     async def _menu(self, account: Account) -> set[str]:
         """Paths of the API that the account's own pages show it."""
         known, shown = {route.path for route in self.routes}, set[str]()
-        for route in self._own_pages(account):
+        for route in self.own_pages(account):
             reply = await self._send("GET", route.path, account=account.alias)
             shown |= {value for _, value in pairs(data(reply.response)) if value in known}
         return shown
-
-    def _own_pages(self, account: Account) -> list[Route]:
-        found = [
-            route
-            for route in self.routes
-            if route.action == "read" and route.resource and not route.params and not route.query
-            and self.access.decide(account.role, "read", route.resource).allow
-            and self.access.decide(account.role, "read", route.resource).scope == "own"
-        ]  # fmt: skip
-        return sorted(found, key=lambda route: len(route.path))
 
     def place(self, endpoint: str, resource: str, action: str) -> list[str]:
         """The AI says which rule a route belongs to. Its cases can't become proven findings."""
@@ -163,13 +95,29 @@ class Checker:
         self.grid = replace(self.grid, cases=(*self.grid.cases, *new))
         return [str(case) for case in new]
 
+    @property
+    def case_ids(self) -> list[str]:
+        return list(self.cases)
+
+    async def sections(self, entry: str) -> dict[str, Sequence[object]]:
+        cases = await self.prepare(entry)
+        return {
+            "Cases of this test": [f"{case.id}: {case}" for case in cases],
+            "The owner must decide these. Don't test them": self.grid.owner,
+            "Code can't test these": self.grid.skipped,
+            "Routes that code couldn't place": [r.endpoint for r in self.routes if not r.resource],
+        }
+
     # Running
+
+    async def carry_out(self, case_id: str, hints: Hints) -> CheckResult:
+        return await self.run(self.cases[case_id], query=hints.query, body=hints.body)
 
     async def run(
         self, case: AccessCase, *, query: Mapping[str, str] | None = None, body: str | None = None
     ) -> CheckResult:
         """A flaw must show up twice. Anything else is taken at its word the first time."""
-        self._notes = _Notes()
+        self._notes = Notes()
         try:
             judged = await self._once(case, query or {}, body)
             if judged.verdict == "flaw" and (
@@ -209,18 +157,6 @@ class Checker:
                 return await self._grant(case)
             case "stale":
                 return await self._stale(case)
-
-    async def _ask(
-        self, method: str, path: str, account: Account | None, *, proof: bool = False,
-        query: Mapping[str, str] | None = None, body: Mapping[str, object] | None = None,
-        new_session: bool = False,
-    ) -> Sent:  # fmt: skip
-        sent = await self._send(
-            method, path, query=query, account=account.alias if account else None,
-            body=None if body is None else json.dumps(body), new_session=new_session,
-        )  # fmt: skip
-        (self._notes.proof if proof else self._notes.control).append(sent.evidence_id)
-        return sent
 
     # Reading
 
@@ -266,7 +202,7 @@ class Checker:
         # Text that the allowed user sees everywhere, such as a version, isn't protected data.
         usual = [
             (await self._ask("GET", page.path, case.allowed)).response
-            for page in self._own_pages(case.allowed)[:1]
+            for page in self.own_pages(case.allowed)[:1]
         ]
         denied = (await self._ask("GET", path, case.denied, query=query, proof=True)).response
         marker = canary(allowed, [visitor, *usual]) or canary(allowed, usual)
@@ -284,32 +220,6 @@ class Checker:
 
     # Changing. Everything is put back, or said to be left behind.
 
-    @asynccontextmanager
-    async def _undo(self, left: str, undo: Callable[[], Awaitable[bool]]) -> AsyncGenerator[None]:
-        self._left.add(left)
-        try:
-            yield
-        finally:
-            try:
-                done = await undo()
-            except ToolFault:
-                done = False
-            if done:
-                self._left.clear(left)
-
-    async def _profile(
-        self, account: Account, *, proof: bool = False
-    ) -> tuple[str, dict[str, Any]]:
-        """The account's own page, and the name of the field that holds its role."""
-        roles = set(self.access.roles)
-        for page in self._own_pages(account):
-            sent = await self._ask("GET", page.path, account, proof=proof)
-            mine = _dict(data(sent.response))
-            names = [n for n, v in mine.items() if isinstance(v, str) and v in roles]
-            if names:
-                return names[0], mine
-        raise ToolFault(f"no page shows {account.alias} its own role")
-
     async def _promote(self, case: AccessCase) -> AccessVerdict:
         me, path = case.denied, case.route.path
         name, before = await self._profile(me)
@@ -320,7 +230,7 @@ class Checker:
         if not texts:
             return _verdict("inconclusive", "there is no ordinary field to change along with it")
         plain = min(texts, key=lambda n: bool(before[n]))  # an empty one, if there is one
-        mark = _mark()
+        mark = new_mark()
 
         async def undo() -> bool:
             _, now = await self._profile(me)
@@ -362,7 +272,7 @@ class Checker:
         except NotSent:
             self._left.clear(waiting)
             raise
-        key: object = _dict(data(sent.response)).get("id") if answered(sent.response) else None
+        key: object = as_dict(data(sent.response)).get("id") if answered(sent.response) else None
         if key is None:
             if not answered(sent.response):
                 self._left.clear(waiting)
@@ -386,9 +296,9 @@ class Checker:
         if person is None:
             near = (a.patient for a in self.access.accounts if a.clinic == case.allowed.clinic)
             person = next((one for one in near if one is not None), None)
-        body = self._sample(case.via.create, person, _mark())
+        body = self._sample(case.via.create, person, new_mark())
         try:
-            body |= _dict(json.loads(given)) if given else {}
+            body |= as_dict(json.loads(given)) if given else {}
         except ValueError:
             raise ToolFault("the body must be a JSON object") from None
         if case.kind == "create":
@@ -414,7 +324,7 @@ class Checker:
                     return _verdict("inconclusive", "even the allowed user can't delete it")
                 return _verdict("no_flaw", f"only {case.allowed.alias} could delete the record")
             for who, proof in ((case.denied, True), (case.allowed, False)):
-                mark = _mark()
+                mark = new_mark()
                 change = self._sample(case.route, person, mark)
                 if mark not in change.values():
                     return _verdict("inconclusive", "the change has no text to recognise it by")
@@ -500,6 +410,3 @@ class Checker:
         if marker in after.response.body:
             return _verdict("flaw", "the old session still shows the page after the role was gone")
         return _verdict("no_flaw", f"the old session got status {after.response.status}")
-
-
-__all__ = ["CheckResult", "Checker", "Leftovers", "Record", "Send", "Sent"]

@@ -23,10 +23,10 @@ def test_it_is_one_of_our_runners(tmp_path: Path) -> None:
 
 
 def test_each_job_has_a_conversation_of_its_own(tmp_path: Path) -> None:
-    world = AgentWorld(tmp_path, "SQLI-03", "SQLI-01")
-    world.go(says(get("/notes/42")), says(finish()), job=world.job("SQLI-03", "SQLI-01"))
+    world = AgentWorld(tmp_path, "JWT-03", "JWT-04")
+    world.go(says(get("/notes/42")), says(finish()), job=world.job("JWT-03", "JWT-04"))
     second = [m for m in world.model.seen if len(m) == 2][1]
-    assert "SQLI-01" in str(second[1].content) and "/notes/42" not in repr(second)
+    assert "JWT-04" in str(second[1].content) and "/notes/42" not in repr(second)
     # The shared part comes first and is the same, so the provider can cache it.
     assert world.model.seen[0][0].content == second[0].content
 

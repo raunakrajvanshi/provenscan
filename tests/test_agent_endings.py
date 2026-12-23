@@ -40,13 +40,13 @@ def test_every_final_status(
     world = AgentWorld(tmp_path)
     result = world.go(*turns)
     [job] = result.jobs
-    assert (job.entry_id, job.status) == ("SQLI-03", status) and reason in job.reason, job
+    assert (job.entry_id, job.status) == ("JWT-03", status) and reason in job.reason, job
     assert world.ledger().jobs(world.live.run)[0].status == status
 
 
 def test_an_unapproved_test_is_blocked_and_the_next_one_still_runs(tmp_path: Path) -> None:
-    world = AgentWorld(tmp_path, "SQLI-03")
-    result = world.go(says(get()), says(finish()), job=world.job("JWT-02", "SQLI-03"))
+    world = AgentWorld(tmp_path, "JWT-03")
+    result = world.go(says(get()), says(finish()), job=world.job("JWT-02", "JWT-03"))
     assert [job.status for job in result.jobs] == ["blocked", "completed"]
     assert "approved" in result.jobs[0].reason and len(world.model.seen) == 2
 
@@ -55,8 +55,8 @@ def test_a_broken_gateway_ends_the_run_and_sends_nothing(tmp_path: Path) -> None
     async def broken(_request: dict[str, Any]) -> GatewayResult:
         raise OSError("gone")
 
-    world = AgentWorld(tmp_path, "SQLI-03", "SQLI-01")
-    result = world.go(says(get()), job=world.job("SQLI-03", "SQLI-01", ask=broken))
+    world = AgentWorld(tmp_path, "JWT-03", "JWT-04")
+    result = world.go(says(get()), job=world.job("JWT-03", "JWT-04", ask=broken))
     assert [job.reason for job in result.jobs] == ["the safety gateway didn't answer"] * 2
     assert len(world.model.seen) == 1 and not world.arrived
 
