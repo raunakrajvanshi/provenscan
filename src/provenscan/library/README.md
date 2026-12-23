@@ -28,7 +28,7 @@ Project documents can be Markdown, text, JSON or YAML. An OpenAPI document is sp
 ## Approving a test
 An approval belongs to the exact words that were read. Changing even one word cancels it, and `check` lists the test again. Approvals are kept in `library_data/approvals.yaml` and belong in git. **No test is approved yet.**
 
-The database tests also need their [templates](../../../library_data/sql_templates.yaml), which are the only database text that may be sent. They are approved together, as `SQL-TEMPLATES`, in the same way. [The database checks](../checks/sqli/README.md) say more.
+The database tests also need their [templates](../../../library_data/sql_templates.yaml), which are the only database text that may be sent. They are approved together, as `SQL-TEMPLATES`, in the same way. [The database checks](../checks/sqli/README.md) say more. JWT-04 needs the [list of weak secrets](../gateway/weak_secrets.yaml), which is approved as `WEAK-SECRETS`. The gateway uses exactly the approved list, or refuses.
 
 ## For other modules
 ```python

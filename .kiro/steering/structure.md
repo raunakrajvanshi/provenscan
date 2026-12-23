@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -11,7 +11,7 @@ provenscan/
     cli.py                the `provenscan` command
     sealed.py             seals that show altered records, used by 02 and 03
     consent/              02
-    gateway/              03
+    gateway/              03  also changes login tokens for 09
     library/              04
     evaluation/           05
     core/                 06  framework-neutral tools, plan and limits
@@ -29,7 +29,7 @@ provenscan/
     sample_project/       invented documents for measuring search
     questions.yaml        labelled questions
     sql_templates.yaml    the only database text that may be sent
-    approvals.yaml        written when a reviewer approves a test or the templates
+    approvals.yaml        written when a reviewer approves a test, the templates or the weak secrets
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
   data/                   consent records, the search database, plans, traces and all keys, never in git

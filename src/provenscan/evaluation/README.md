@@ -21,7 +21,7 @@ uv run provenscan evaluation gate --runner NAME --by "Your Name"       # a relea
 ```
 Before anything starts, `run` and `gate` show the expected number of tokens and ask. `--yes` agrees in advance.
 
-The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. It **probably can't pass the gate yet**: code proves its [access](../checks/rbac/README.md) and [database](../checks/sqli/README.md) findings, but JWT findings need module 09. Unproven findings don't count here.
+The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. Code proves its [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token](../checks/jwt/README.md) findings. Unproven findings don't count here. It hasn't taken the exam with the real model yet.
 
 Three pretend testers check the exam itself. `gate` refuses them, because they are handed the answers:
 

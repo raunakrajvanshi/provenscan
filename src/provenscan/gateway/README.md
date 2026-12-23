@@ -58,12 +58,15 @@ Anyone may stop a run. Only the owner or a security lead may start, approve or r
 The tester names an account by its alias. Only the gateway reads the file with the passwords:
 ```yaml
 sign_in: {url: http://app:8080/auth/login}   # must be inside the approved scope
+key_host: http://keyhost:8081                # optional. Our own server for test keys (JWT-05)
 accounts:
   nurse_north: {username: nurse.1, password: "..."}
 ```
 The gateway signs in, adds the token, and removes passwords and tokens from every reply. It keeps each session for a while. With `new_session`, a request signs in afresh and leaves the kept one alone. The result names the session, so a check can tell the two apart without seeing a token.
 
 **Trying a sign-in form:** with `attempt`, the gateway fills in the account's username, an optional ending, and the right or a wrong password. A person approves each attempt. If it opens a session, the result has only its name, and `session` uses it in later requests of the same run.
+
+**Changing a token:** with `forge`, the gateway sends a changed copy of a session's token, for example without its signature. `keep_token` keeps a new token that the product gives. The result has only a few facts, such as the signing method and how long the token lasts. Changed tokens are sent only with requests that read, and only to approved addresses. Tokens and test keys are kept in memory, and wiped at the first request after a run has ended. [The token checks](../checks/jwt/README.md) use this.
 
 ## Check it
 ```bash
