@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/

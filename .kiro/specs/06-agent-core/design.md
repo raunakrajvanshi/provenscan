@@ -15,7 +15,7 @@ consent -> planner -> 23 jobs -> [agent loop per job] -> candidate findings -> v
 | Component | Responsibility |
 |---|---|
 | `core/planner.py` | Creates jobs and the coverage ledger. No AI |
-| `core/tools.py` | The seven tools, their arguments and the address builder |
+| `core/tools.py` | The tools, their arguments and the address builder |
 | `core/prompts.py` | What the AI is told, and the marks around untrusted text |
 | `core/limits.py` | Shared budgets |
 | `core/session.py` | One job: runs the tools, counts, and decides whether an ending can be true |
@@ -24,7 +24,7 @@ consent -> planner -> 23 jobs -> [agent loop per job] -> candidate findings -> v
 | `runners/langchain_runner.py` | Drives one job with `create_agent` |
 | `runners/ready.py`, `runners/cli.py` | What a real run still needs, and the `provenscan agent` commands |
 
-The seven tools: `look_up_test`, `search_library`, `send_request`, `read_evidence`, `compare_replies`, `report_finding`, `finish_test`. `compare_replies` is the only check helper so far. Modules 07 to 09 add their own, for example to alter a login token that the AI never sees.
+The tools of this module: `look_up_test`, `search_library`, `send_request`, `read_evidence`, `compare_replies`, `report_finding`, `finish_test`. Module 07 adds `list_access_cases`, `check_access` and `place_route`. Modules 08 and 09 add their own, for example to alter a login token that the AI never sees.
 
 LangChain pieces: `create_agent`, `ModelRefusalMiddleware`, prompt caching, and one middleware of ours that connects the loop to `core/session.py`.
 
@@ -35,7 +35,7 @@ LangChain pieces: `create_agent`, `ModelRefusalMiddleware`, prompt caching, and 
 - **Refusals:** `ModelRefusalMiddleware` was read and tested. It raises an error and never asks again. We record that as `refused`, and no other model is tried.
 - **The AI gives a path, never a host.** Code writes the address, encodes it and applies the gateway's own scope rule first. The gateway then decides again.
 - **Code checks every ending.** `completed` needs a saved reply, `not_applicable` needs evidence or an exact quote, and `blocked` needs something that was blocked.
-- **Findings leave here unproven.** Only code that repeats a finding may call it proven, and that comes with modules 07 to 10.
+- **Findings leave here unproven.** Only code that repeats a finding may call it proven, and that comes with modules 07 to 10. Since module 07, code does so for access problems.
 - **LangSmith is switched off in code.** Otherwise an environment variable alone could send every conversation to an outside service.
 - **The tester runs outside the containers for now.** Its requests to the product still go only through the gateway. Moving it in needs an image with the large search packages, and must be done before the pilot.
 

@@ -61,7 +61,7 @@ sign_in: {url: http://app:8080/auth/login}   # must be inside the approved scope
 accounts:
   nurse_north: {username: nurse.1, password: "..."}
 ```
-The gateway signs in, adds the token, and removes passwords and tokens from every reply.
+The gateway signs in, adds the token, and removes passwords and tokens from every reply. It keeps each session for a while. With `new_session`, a request signs in afresh and leaves the kept one alone. The result names the session, so a check can tell the two apart without seeing a token.
 
 ## Check it
 ```bash
