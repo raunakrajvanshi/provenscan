@@ -58,6 +58,8 @@ class Record(_Strict):
 class PermissionTable(_Strict):
     rules: tuple[Rule, ...] = Field(min_length=1)
     private_fields: tuple[PrivateField, ...] = ()
+    role_change_seconds: int = Field(default=0, ge=0, le=120)
+    """How long the owner says that a changed role may take to have effect."""
 
 
 @dataclass(frozen=True)

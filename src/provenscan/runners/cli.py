@@ -54,6 +54,11 @@ def run(args: argparse.Namespace) -> int:
                 raise RunError(f"there is no run with ID {args.run}")
             print("\n".join(map(_line, jobs)))
             print(f"coverage: {_ledger().coverage(args.run)}")
+            for check in _ledger().checks(args.run):
+                verdict = f"{check['verdict']}{' (proven)' if check['proven'] else ''}"
+                print(f"{check['case_id']}  {verdict}: {check['what']!r}. {check['reason']!r}")
+            for left in _ledger().leftovers(args.run):
+                print(f"LEFT BEHIND, please put it back: {left!r}")
         case _:
             print(
                 _line(

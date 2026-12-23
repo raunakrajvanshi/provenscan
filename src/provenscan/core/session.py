@@ -2,18 +2,21 @@
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from pydantic import ValidationError
 
+from provenscan.checks.rbac.api import read_api
+from provenscan.checks.rbac.run import Checker, CheckResult, Sent
+from provenscan.checks.rbac.table import load_access
 from provenscan.core import prompts, tools
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used, used_by_run
 from provenscan.core.planner import CandidateFinding, Ledger
 from provenscan.core.runner import JobStatus, RunJob
-from provenscan.core.tools import OFFERED, Tool, ToolFault
+from provenscan.core.tools import OFFERED, NotSent, Tool, ToolFault
 from provenscan.core.trace import Trace
 from provenscan.gateway.models import GatewayResult, SafeResponse
 from provenscan.gateway.redaction import Redactor
@@ -82,6 +85,20 @@ def _text(response: SafeResponse, start: int, most: int) -> str:
     return f"{head}\n\n{response.body[start : start + most]}"
 
 
+@dataclass(frozen=True)
+class _Leftovers:
+    """Keeps the list on disk, so it survives if we're cut off."""
+
+    run: Run
+    entry: str
+
+    def add(self, text: str) -> None:
+        self.run.ledger.add_leftover(self.run.job.run_id, self.entry, text)
+
+    def clear(self, text: str) -> None:
+        self.run.ledger.clear_leftover(self.run.job.run_id, self.entry, text)
+
+
 class JobSession:
     def __init__(self, run: Run, entry: CatalogueEntry) -> None:
         self._run, self.entry = run, entry
@@ -95,9 +112,11 @@ class JobSession:
         calls: dict[str, Callable[[Any], Awaitable[str]]] = {
             "look_up_test": self._look_up_test, "search_library": self._search_library,
             "send_request": self._send_request, "read_evidence": self._read_evidence,
-            "compare_replies": self._compare_replies, "report_finding": self._report_finding,
-            "finish_test": self._finish_test,
+            "compare_replies": self._compare_replies, "list_access_cases": self._list_cases,
+            "check_access": self._check_access, "place_route": self._place_route,
+            "report_finding": self._report_finding, "finish_test": self._finish_test,
         }  # fmt: skip
+        self._checker = self._access_checker() if entry.id.startswith("RBAC-") else None
         self.tools = tuple(
             Tool(name, text, arguments, calls[name]) for name, (arguments, text) in OFFERED.items()
         )
@@ -138,6 +157,19 @@ class JobSession:
     def refuse(self, why: str) -> None:
         """The model said no. That's the result: nobody rewords it or asks another model."""
         self._end("refused", f"the model refused this test: {why or 'no reason given'}")
+
+    @property
+    def has_checks(self) -> bool:
+        """Is there code that can carry out this test's cases?"""
+        return self._checker is not None
+
+    @property
+    def case_ids(self) -> list[str]:
+        return list(self._checker.cases) if self._checker else []
+
+    def give_up(self, why: str) -> None:
+        """End the test without an answer. It counts as not covered."""
+        self._end("failed", why)
 
     def ended(self) -> Over:
         """The framework has stopped. A test that wasn't finished counts as failed."""
@@ -223,33 +255,144 @@ class JobSession:
         return for_model(found)
 
     async def _send_request(self, asked: tools.SendRequest) -> str:
+        sent = await self._deliver(
+            asked.method, asked.path, asked.query, asked.account, asked.headers, asked.body
+        )
+        return self._show(sent.evidence_id)
+
+    async def _deliver(
+        self, method: str, path: str, query: Mapping[str, str], account: str | None,
+        headers: Mapping[str, str], body: str | None, *, new_session: bool = False,
+    ) -> Sent:  # fmt: skip
+        """The only way out, for the AI's own requests and for the checks."""
         job = self._run.job
-        if asked.account and asked.account not in {a.get("alias") for a in job.pack.accounts}:
-            raise ToolFault(f"there is no test account called {asked.account}")
-        url = tools.address(job.base_url, asked.path, asked.query, job.off_limits)
-        headers = dict(asked.headers)
-        if asked.body is not None and "content-type" not in map(str.lower, headers):
-            headers["Content-Type"] = "application/json"
+        if account and account not in {a.get("alias") for a in job.pack.accounts}:
+            raise ToolFault(f"there is no test account called {account}")
+        url = tools.address(job.base_url, path, dict(query), job.off_limits)
+        sending = dict(headers)
+        if body is not None and "content-type" not in map(str.lower, sending):
+            sending["Content-Type"] = "application/json"
         result = await self._ask({
-            "run_id": job.run_id, "check_id": self.entry.id, "as_account": asked.account,
-            "method": asked.method, "url": url, "headers": headers, "body": asked.body,
+            "run_id": job.run_id, "check_id": self.entry.id, "as_account": account,
+            "method": method, "url": url, "headers": sending, "body": body,
+            "new_session": new_session,
         })  # fmt: skip
         if result.decision != "allowed":
             self._stopped_by_rule = True
+            # With a reply, an earlier part was sent, and only a redirect was kept back.
+            fault = ToolFault if result.response else NotSent
             if result.decision == "held":
-                raise ToolFault(f"nobody has approved this request yet{_led_here(result)}")
+                raise fault(f"nobody has approved this request yet{_led_here(result)}")
             if result.rule in _ENDS_RUN:
                 reason = f"the gateway stopped the run: {result.reason}"
                 self._end("blocked", reason, ends_run=True)
-            raise ToolFault(
+            raise fault(
                 f"the gateway blocked this ({result.rule}): {result.reason}{_led_here(result)}"
             )
         if not result.response or not result.evidence_id:
             raise ToolFault(f"the product didn't answer: {result.reason}")
-        who = asked.account or "a signed-out visitor"
-        reply = _Reply(f"{asked.method} {url.removeprefix(job.base_url)} as {who}", result.response)
+        who = account or "a signed-out visitor"
+        reply = _Reply(f"{method} {url.removeprefix(job.base_url)} as {who}", result.response)
         self._replies[result.evidence_id] = reply
-        return self._show(result.evidence_id)
+        return Sent(result.evidence_id, result.response, result.session or "")
+
+    # Access checks. Code makes the cases, sends them and judges them.
+
+    def _access_checker(self) -> Checker:
+        job = self._run.job
+        pack = job.pack
+        access = load_access(pack.permissions, pack.accounts, pack.records)
+
+        async def send(
+            method: str, path: str, *, query: Mapping[str, str] | None = None,
+            account: str | None = None, body: str | None = None, new_session: bool = False,
+        ) -> Sent:  # fmt: skip
+            return await self._deliver(
+                method, path, query or {}, account, {}, body, new_session=new_session
+            )
+
+        routes = [
+            route
+            for route in read_api(pack.openapi, access)
+            if not any(f"{route.path}/".startswith(f"{p.rstrip('/')}/") for p in job.off_limits)
+        ]
+        return Checker(access, routes, send, _Leftovers(self._run, self.entry.id), self._run.pause)
+
+    def _checks(self) -> Checker:
+        if not self._checker:
+            raise ToolFault("this is only for the RBAC tests")
+        return self._checker
+
+    async def _list_cases(self, _: tools.ListAccessCases) -> str:
+        checker = self._checks()
+        cases = await checker.prepare(self.entry.id)
+        grid, unplaced = checker.grid, [r.endpoint for r in checker.routes if not r.resource]
+        parts = {
+            "Cases of this test": [f"{case.id}: {case}" for case in cases],
+            "The owner must decide these. Don't test them": grid.owner,
+            "Code can't test these": grid.skipped,
+            "Routes that code couldn't place": unplaced,
+        }
+        return "\n\n".join(
+            f"{title}:\n" + ("\n".join(map(str, lines)) or "none") for title, lines in parts.items()
+        )
+
+    async def _place_route(self, asked: tools.PlaceRoute) -> str:
+        checker = self._checks()
+        new = checker.place(asked.route, asked.resource, asked.action)
+        tried = {case.id for case in checker.cases.values()} & set(checker.results)
+        await checker.prepare(self.entry.id)
+        assert tried <= set(checker.cases)  # new cases come last, so the old IDs stay
+        return f"Placed. New cases over all tests: {len(new)}. List the cases again."
+
+    async def _check_access(self, asked: tools.CheckAccess) -> str:
+        checker = self._checks()
+        if unknown := [name for name in asked.cases if name not in checker.cases]:
+            raise ToolFault(f"not in this test's list of cases: {', '.join(unknown)[:200]}")
+        lines: list[str] = []
+        for name in dict.fromkeys(asked.cases):
+            known = checker.results.get(name)
+            result = known
+            if not known or known.verdict != "flaw":  # a proven flaw isn't tried again
+                case = checker.cases[name]
+                result = await checker.run(case, query=asked.query, body=asked.body)
+                self._keep(result)
+            assert result
+            lines.append(f"{name}: {result.verdict.replace('_', ' ')}. {result.reason}")
+            if self.over:
+                break
+        return "\n".join(lines)
+
+    def _keep(self, result: CheckResult) -> None:
+        run, ledger = self._run.job.run_id, self._run.ledger
+        shown = result.model_copy(update={"reason": str(self._run.trace.clean(result.reason))})
+        ledger.add_check(run, self.entry.id, result.case_id, shown.model_dump_json())
+        self._run.trace.add("access case", self.entry.id, result=shown.model_dump())
+        if result.verdict == "flaw":
+            ledger.add_candidate(run, CandidateFinding(
+                entry_id=self.entry.id, endpoint=result.endpoint, accounts=result.accounts,
+                claim=shown.reason, evidence_ids=result.evidence_ids,
+                control_evidence_ids=result.control_evidence_ids, proven=result.proven,
+            ))  # fmt: skip
+
+    def _finish_checks(self, asked: tools.FinishTest) -> bool:
+        """Can an access test end like this? Return True if that settles it."""
+        checker = self._checker
+        if not checker or asked.status not in ("completed", "not_applicable"):
+            return False
+        if not checker.cases:
+            if asked.status == "completed":
+                raise ToolFault("list the cases first. If there are none, say why it can't apply")
+            return False
+        if asked.status == "not_applicable":
+            raise ToolFault(f"code found {len(checker.cases)} cases, so this test does apply")
+        if waiting := [name for name in checker.cases if name not in checker.results]:
+            raise ToolFault(f"these cases haven't been tried: {', '.join(waiting)}")
+        results = [checker.results[name] for name in checker.cases]
+        if not any(result.verdict in ("flaw", "no_flaw") for result in results):
+            self._end("failed", f"no case gave a clear answer: {results[0].reason}")
+            return True
+        return False
 
     async def _ask(self, request: dict[str, Any]) -> GatewayResult:
         """Wait if the gateway says it's too fast, or if a person has to approve the request."""
@@ -317,11 +460,13 @@ class JobSession:
         for item in asked.evidence:
             if item not in self._replies and (len(item) < 8 or item not in self._run.documents):
                 raise ToolFault(f"this isn't a reply from this test or an exact quote: {item[:80]}")
-        if asked.status == "completed" and not self._replies:
+        # An access test's own cases say more about why nothing was answered.
+        if asked.status == "completed" and not self._replies and not self._checker:
             raise ToolFault("no request was answered, so the test can't be completed")
         if asked.status == "not_applicable" and not asked.evidence:
             raise ToolFault("say why with evidence IDs or exact quotes from the documents")
         if asked.status == "blocked" and not self._stopped_by_rule:
             raise ToolFault("nothing was blocked in this test")
-        self._end(asked.status, asked.reason, asked.evidence)
+        if not self._finish_checks(asked):
+            self._end(asked.status, asked.reason, asked.evidence)
         return "The test is over."

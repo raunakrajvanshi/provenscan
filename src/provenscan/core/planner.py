@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS jobs (
     review TEXT NOT NULL DEFAULT '', PRIMARY KEY (run_id, entry_id));
 CREATE TABLE IF NOT EXISTS candidates (
     run_id TEXT NOT NULL, entry_id TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS checks (
+    run_id TEXT NOT NULL, entry_id TEXT NOT NULL, case_id TEXT NOT NULL, body TEXT NOT NULL,
+    PRIMARY KEY (run_id, case_id));
+CREATE TABLE IF NOT EXISTS leftovers (
+    run_id TEXT NOT NULL, entry_id TEXT NOT NULL, what TEXT NOT NULL);
 """
 
 
@@ -66,6 +71,8 @@ class CandidateFinding(BaseModel):
     claim: str
     evidence_ids: tuple[str, ...]
     control_evidence_ids: tuple[str, ...]
+    proven: bool = False
+    """Only code sets this, after it has repeated the proof itself."""
 
 
 class Coverage(BaseModel):
@@ -130,10 +137,14 @@ class Ledger:
         return found[0]
 
     def begin(self, run_id: str, entry_id: str) -> None:
-        """Forget what an interrupted attempt reported, because the job starts again."""
-        self._db.execute(
-            "DELETE FROM candidates WHERE run_id = ? AND entry_id = ?", (run_id, entry_id)
-        )
+        """Forget what an interrupted attempt reported, because the job starts again.
+
+        What it left behind in the product is not forgotten."""
+        for table in ("candidates", "checks"):
+            self._db.execute(
+                f"DELETE FROM {table} WHERE run_id = ? AND entry_id = ?",  # noqa: S608
+                (run_id, entry_id),
+            )
 
     def spend(
         self, run_id: str, entry_id: str, *, model_calls: int = 0, tool_calls: int = 0,
@@ -169,6 +180,33 @@ class Ledger:
     def candidates(self, run_id: str) -> list[CandidateFinding]:
         rows = self._db.execute("SELECT body FROM candidates WHERE run_id = ?", (run_id,))
         return [CandidateFinding.model_validate_json(row["body"]) for row in rows]
+
+    def add_check(self, run_id: str, entry_id: str, case_id: str, body: str) -> None:
+        """What code found out about one case. A second try replaces the first."""
+        values = (run_id, entry_id, case_id, body)
+        self._db.execute("INSERT OR REPLACE INTO checks VALUES (?, ?, ?, ?)", values)
+
+    def checks(self, run_id: str) -> list[dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT body FROM checks WHERE run_id = ? ORDER BY rowid", (run_id,)
+        )
+        return [json.loads(row["body"]) for row in rows]
+
+    def add_leftover(self, run_id: str, entry_id: str, what: str) -> None:
+        self._db.execute("INSERT INTO leftovers VALUES (?, ?, ?)", (run_id, entry_id, what))
+
+    def clear_leftover(self, run_id: str, entry_id: str, what: str) -> None:
+        self._db.execute(
+            "DELETE FROM leftovers WHERE run_id = ? AND entry_id = ? AND what = ?",
+            (run_id, entry_id, what),
+        )
+
+    def leftovers(self, run_id: str) -> list[str]:
+        """What tests changed in the product and couldn't put back."""
+        rows = self._db.execute(
+            "SELECT DISTINCT entry_id, what FROM leftovers WHERE run_id = ?", (run_id,)
+        )
+        return [f"{row['entry_id']}: {row['what']}" for row in rows]
 
     def review(self, run_id: str, entry_id: str, *, accept: bool, by: str, reason: str) -> Job:
         """A person decides whether a test really doesn't apply. The AI can't."""

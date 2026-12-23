@@ -51,6 +51,8 @@ class RunResult(_Strict):
     jobs: tuple[JobOutcome, ...] = ()
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
+    leftovers: tuple[str, ...] = ()
+    """What the run changed in the product and couldn't put back."""
 
 
 class RunnerInfo(_Strict):

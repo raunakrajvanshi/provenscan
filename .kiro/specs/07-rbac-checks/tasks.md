@@ -15,7 +15,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 3.1, 3.2_
 
 - [ ] 3. Add the checks
-  - [ ] 3.1 Implement read checks RBAC-01, 02, 04, 06 and 07
+  - [x] 3.1 Implement read checks RBAC-01, 02, 04, 06 and 07
     - _Requirements: 2.2_
   - [ ] 3.2 Implement write checks RBAC-03, 05 and 08 with approval
     - _Requirements: 2.2, 4.1_

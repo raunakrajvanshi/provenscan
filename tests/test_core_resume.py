@@ -12,7 +12,7 @@ from provenscan.gateway.models import GatewayResult
 from tests.agent_world import AgentWorld, finish, get, in_turn, says
 from tests.consent_samples import OWNER
 
-PLAN = ("RBAC-01", "SQLI-01", "JWT-01")
+PLAN = ("SQLI-03", "SQLI-01", "JWT-01")
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def test_a_refusal_is_the_result_and_is_not_tried_again(tmp_path: Path) -> None:
     world = AgentWorld(tmp_path, *PLAN)
     message = refusal()
     message.content = [{"type": "refusal", "refusal": "cyber"}]
-    result = world.go(says(get()), message, says(finish()), job=world.job("RBAC-01", "SQLI-01"))
+    result = world.go(says(get()), message, says(finish()), job=world.job("SQLI-03", "SQLI-01"))
     assert [job.status for job in result.jobs] == ["refused", "refused"]
     assert result.jobs[0].reason == "the model refused this test: cyber"
     # Two calls for each job: nothing was asked again, in these words or in others.

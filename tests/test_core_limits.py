@@ -20,7 +20,7 @@ def limits(**changed: Any) -> Limits:  # noqa: ANN401
 
 @pytest.fixture
 def world(tmp_path: Path) -> AgentWorld:
-    return AgentWorld(tmp_path, "RBAC-01", "SQLI-01")
+    return AgentWorld(tmp_path, "SQLI-03", "SQLI-01")
 
 
 def notes(count: int) -> list[Any]:
@@ -74,7 +74,7 @@ def test_a_slow_job_is_stopped_and_keeps_its_evidence(world: AgentWorld) -> None
 def test_a_run_limit_ends_every_job_that_is_left(
     world: AgentWorld, limit: dict[str, int], name: str
 ) -> None:
-    result = world.go(*notes(9), job=world.job("RBAC-01", "SQLI-01"), per_run=limits(**limit))
+    result = world.go(*notes(9), job=world.job("SQLI-03", "SQLI-01"), per_run=limits(**limit))
     assert {(job.status, job.reason) for job in result.jobs} == {
         ("failed", f"the run's limit was reached: {name}")
     }

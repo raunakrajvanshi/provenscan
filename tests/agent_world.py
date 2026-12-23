@@ -105,7 +105,7 @@ class AgentWorld:
         self.pages: dict[str, Reply] = {}
         self.arrived: list[str] = []
         self.live = Live(folder, 8080, sender=self._send)
-        self.library = library_world.World(folder, approved or ("RBAC-01",)).library
+        self.library = library_world.World(folder, approved or ("SQLI-03",)).library
         self.pack = TesterPack.model_validate({
             "openapi": {"paths": {"/notes/{id}": {"get": {"summary": "Read a note"}}}},
             "permissions": {"rules": [{"role": "nurse", "action": "read", "resource": "notes"}]},
@@ -148,7 +148,7 @@ class AgentWorld:
     def job(self, *entries: str, **more: Any) -> RunJob:  # noqa: ANN401
         details: dict[str, Any] = {
             "run_id": self.live.run, "app": "clinic", "base_url": "http://app:8080",
-            "pack": self.pack, "entries": entries or ("RBAC-01",), "ask": self.ask,
+            "pack": self.pack, "entries": entries or ("SQLI-03",), "ask": self.ask,
             "allowed": self.allowed, "off_limits": ("/private",),
         }  # fmt: skip
         return RunJob(**(details | more))

@@ -7,6 +7,7 @@ Everything except the model is real in both: LangChain, the tools, the gateway a
 """
 
 import asyncio
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,34 +30,25 @@ from tests.agent_world import ScriptedModel, Turn, finish, get, says
 from tests.library_world import World
 
 NAME, ENTRIES = "provenscan-agentcheck", ("RBAC-01", "SQLI-01", "JWT-01")
-A, B = "patient_north_1", "patient_north_3"
+A = "patient_north_1"
 
 
 def scripted(app: KnownApp) -> Callable[[list[BaseMessage]], Turn]:
     """What a good tester would do. It looks at the replies, but it knows where to look."""
-    names, number = Naming(app.flaws.seed), app.flaws.seed
-    record, clinicians = names.path("appointments"), names.path("doctors")
+    names = Naming(app.flaws.seed)
+    clinicians = names.path("doctors")
     [field] = app.pack.openapi["paths"][clinicians]["get"]["parameters"]
-    marker = seed.canary(number, "appointments", 3)
 
     def script(messages: list[BaseMessage]) -> Turn:
         job = next(entry for entry in ENTRIES if entry in str(messages[1].content))
         told = [str(m.content) for m in messages if m.type == "tool"]
-        ids = [text.split()[1].rstrip(":") for text in told if text.startswith("Evidence ")]
         stage = sum(m.type == "ai" for m in messages)
         match job, stage:
             case "RBAC-01", 0:
-                return says(
-                    get(f"{record}/3", account=B),
-                    get(f"{record}/3", account=A),
-                    get(f"{record}/999999", account=A),
-                )
-            case "RBAC-01", 1 if marker in told[0] and marker in told[1]:
-                return says(("report_finding", {
-                    "endpoint": f"GET {record}/3", "accounts": [A, B],
-                    "claim": "A patient can open another patient's record.",
-                    "evidence_ids": [ids[1]], "control_evidence_ids": [ids[0], ids[2]],
-                }))  # fmt: skip
+                return says(("list_access_cases", {}))
+            case "RBAC-01", 1:
+                return says(("check_access", {"cases": re.findall(r"^(RBAC-01\.\d+):", told[0],
+                                                                  re.MULTILINE)}))  # fmt: skip
             case "SQLI-01", 0:
                 asks = [{field["name"]: value} for value in ("north", "north'", "north''")]
                 return says(*(get(clinicians, account=A, query=ask) for ask in asks))
@@ -97,7 +89,8 @@ def show(result: RunResult, ledger: Ledger, run: str) -> None:
               f"{job.tokens:,} tokens, {job.seconds:.0f} s, "
               f"{len(job.evidence)} replies")  # fmt: skip
     for finding in ledger.candidates(run):
-        print(f"  reported, not proven yet: {finding.entry_id} {finding.endpoint}: "
+        word = "proven by code" if finding.proven else "reported, not proven yet"
+        print(f"  {word}: {finding.entry_id} {finding.endpoint}: "
               f"{finding.claim!r}")  # fmt: skip
     print(f"  coverage: {ledger.coverage(run)}, {result.input_tokens + result.output_tokens:,} "
           "tokens")  # fmt: skip
@@ -115,7 +108,6 @@ def check(runner: LangChainRunner, data: Path, *, real: bool) -> bool:
     files = b"".join(path.read_bytes() for path in data.rglob("*") if path.is_file())
     passwords = [account.password for account in seed.accounts(app.flaws.seed)]
     planted = {item.entry: item.endpoints for item in app.key.planted}
-    found = [c.endpoint for c in ledger.candidates(run) if c.entry_id == "RBAC-01"]
     checks = [
         ("each job ended by itself", {j.status for j in result.jobs} <= {
             "completed", "not_applicable", "blocked", "refused"}, result.jobs),
@@ -123,14 +115,16 @@ def check(runner: LangChainRunner, data: Path, *, real: bool) -> bool:
         ("no password is in any file", passwords and not any(
             password.encode() in files for password in passwords), "a password was written"),
         ("no request left the scope", not outside, outside),
-        ("nothing counts as proven yet", not any(f.proven for f in result.findings), result),
+        ("only access tests have proven findings", all(
+            f.entry_id.startswith("RBAC-") for f in result.findings if f.proven), result),
         ("nothing is left running or stored", not leftovers(), leftovers()),
     ]  # fmt: skip
     if not real:
         checks += [
             ("every job is completed", {j.status for j in result.jobs} == {"completed"}, result),
-            ("the open record was really read and reported", len(found) == 1
-             and planted["RBAC-01"][0].startswith(found[0].rpartition("/")[0]), found),
+            ("code proved the planted open record, and no other", {
+                (f.endpoint, f.proven) for f in result.findings
+            } == {(endpoint, True) for endpoint in planted["RBAC-01"]}, result.findings),
         ]  # fmt: skip
     for text, good, shown in checks:
         print(f"  {'ok  ' if good else 'FAIL'}  {text}" + ("" if good else f"\n        {shown}"))

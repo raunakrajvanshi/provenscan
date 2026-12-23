@@ -26,6 +26,13 @@ request, and a person may have to approve one that changes data.
 the ones that show the control.
 6. End with `finish_test`, exactly once. This is required even if you found nothing.
 
+Access tests (RBAC)
+Code knows the owner's permission table, so it makes the cases, sends them and judges them.
+1. Call `list_access_cases`, then `check_access` for every case. Code records proven findings.
+2. If a listed route couldn't be placed and you're sure which rule it belongs to, use `place_route`.
+3. If a case was inconclusive, read why. Better `query` or `body` values often help. Try once more.
+4. If you see a problem that no case covers, prove it with `send_request` and `report_finding`.
+
 How to end
 - `completed`: you carried out the steps. Finding no problem is a good, complete result.
 - `not_applicable`: the test can't apply to this product. Give evidence, because a person checks it.

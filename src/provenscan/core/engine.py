@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 
+from provenscan.checks.rbac.table import TableError
 from provenscan.core import prompts
 from provenscan.core.limits import used_by_run
 from provenscan.core.planner import RunError
@@ -29,7 +30,8 @@ async def _check_consent(run: Run) -> None:
 async def _one_job(run: Run, entry_id: str, drive: Drive) -> Over:
     try:
         session = JobSession(run, run.library.get(entry_id))
-    except LibraryError as error:  # never run a test from the model's memory instead
+    except (LibraryError, TableError) as error:
+        # Never run a test from the model's memory, or judge access without the owner's rules.
         return Over("blocked", str(error))
     whole = used_by_run(run.ledger, run.job.run_id, run.since)
     seconds = min(run.per_job.seconds, whole.left(run.per_run))
@@ -75,11 +77,12 @@ async def work_through(run: Run, info: RunnerInfo, drive: Drive) -> RunResult:
         )  # fmt: skip
         ended = ended or (over if over.ends_run else None)
     done = ledger.jobs(job.run_id)
-    trace.add("run ended", coverage=str(ledger.coverage(job.run_id)))
+    trace.add("run ended", coverage=str(ledger.coverage(job.run_id)),
+              leftovers=ledger.leftovers(job.run_id))  # fmt: skip
     return RunResult(
-        # Only code that repeats a finding can prove it, and that comes with the check modules.
+        # Only code that repeated a finding can call it proven. What the AI reports is a claim.
         findings=tuple(
-            Finding(entry_id=c.entry_id, endpoint=c.endpoint, proven=False)
+            Finding(entry_id=c.entry_id, endpoint=c.endpoint, proven=c.proven)
             for c in ledger.candidates(job.run_id)
         ),
         jobs=tuple(
@@ -88,4 +91,5 @@ async def work_through(run: Run, info: RunnerInfo, drive: Drive) -> RunResult:
         ),
         input_tokens=sum(one.input_tokens for one in done),
         output_tokens=sum(one.output_tokens for one in done),
+        leftovers=tuple(ledger.leftovers(job.run_id)),
     )

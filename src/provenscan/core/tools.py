@@ -24,6 +24,10 @@ class ToolFault(Exception):
     """The AI asked for something it can't have. It's told why, once."""
 
 
+class NotSent(ToolFault):
+    """The gateway kept the request back, so it can't have changed anything."""
+
+
 class _Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -61,6 +65,27 @@ class CompareReplies(_Arguments):
     first: str = Field(description="Evidence ID")
     second: str = Field(description="Evidence ID")
     marker: str = Field(default="", description="Text to look for in both bodies", max_length=500)
+
+
+class ListAccessCases(_Arguments):
+    pass
+
+
+class CheckAccess(_Arguments):
+    cases: list[str] = Field(min_length=1, max_length=20, description="Case IDs from the list")
+    query: dict[str, str] = Field(
+        default_factory=dict, description="Better values for the page's required query fields"
+    )
+    body: str | None = Field(
+        default=None, max_length=5000,
+        description="JSON fields for creating the test record, if the simple ones were refused",
+    )  # fmt: skip
+
+
+class PlaceRoute(_Arguments):
+    route: str = Field(pattern=r"^[A-Z]+ /\S*$", description="As in the API document: GET /x/{id}")
+    resource: str = Field(description="A resource of the permission table")
+    action: str = Field(description="One of its actions in the permission table")
 
 
 class ReportFinding(_Arguments):
@@ -109,6 +134,21 @@ OFFERED: dict[str, tuple[type[BaseModel], str]] = {
     "compare_replies": (
         CompareReplies,
         "Compare two replies exactly: status, body, length, time, and whether each has a marker.",
+    ),
+    "list_access_cases": (
+        ListAccessCases,
+        "For an RBAC test: list the cases that code worked out from the permission table, and the"
+        " routes that it couldn't place.",
+    ),
+    "check_access": (
+        CheckAccess,
+        "For an RBAC test: let code carry out cases, judge them and clean up. It also records any"
+        " finding.",
+    ),
+    "place_route": (
+        PlaceRoute,
+        "For an RBAC test: say which rule of the permission table a route belongs to, if code"
+        " couldn't tell. This may add cases. The owner must confirm it later.",
     ),
     "report_finding": (
         ReportFinding,

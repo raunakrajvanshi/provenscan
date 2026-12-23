@@ -11,6 +11,7 @@ from anthropic import AsyncAnthropic
 from langchain_core.tracers import context
 
 from provenscan.core.runner import AgentRunner
+from provenscan.core.tools import OFFERED
 from provenscan.runners.langchain_runner import EFFORT, MODEL, PROVIDER, claude
 from tests.agent_world import AgentWorld, finish, get, says
 
@@ -22,8 +23,8 @@ def test_it_is_one_of_our_runners(tmp_path: Path) -> None:
 
 
 def test_each_job_has_a_conversation_of_its_own(tmp_path: Path) -> None:
-    world = AgentWorld(tmp_path, "RBAC-01", "SQLI-01")
-    world.go(says(get("/notes/42")), says(finish()), job=world.job("RBAC-01", "SQLI-01"))
+    world = AgentWorld(tmp_path, "SQLI-03", "SQLI-01")
+    world.go(says(get("/notes/42")), says(finish()), job=world.job("SQLI-03", "SQLI-01"))
     second = [m for m in world.model.seen if len(m) == 2][1]
     assert "SQLI-01" in str(second[1].content) and "/notes/42" not in repr(second)
     # The shared part comes first and is the same, so the provider can cache it.
@@ -94,7 +95,10 @@ def test_the_real_model_is_asked_the_right_way(
     assert all(url.startswith(PROVIDER) for url in urls) and len(urls) == 2
     first, second = bodies
     assert first["model"] == MODEL and first["output_config"] == {"effort": EFFORT}
-    assert len(first["tools"]) == 7 and first.get("tool_choice", {"type": "auto"})["type"] == "auto"
+    assert (
+        len(first["tools"]) == len(OFFERED)
+        and first.get("tool_choice", {"type": "auto"})["type"] == "auto"
+    )
     assert not {"temperature", "top_p", "top_k", "fallbacks"} & set(first)
     assert "cache_control" in json.dumps(first)
     # The model's own thinking goes back unchanged, or the provider rejects the request.
