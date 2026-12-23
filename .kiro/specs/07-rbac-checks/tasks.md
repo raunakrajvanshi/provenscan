@@ -14,12 +14,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.2 Implement `compare` with canary and read-back proof
     - _Requirements: 3.1, 3.2_
 
-- [ ] 3. Add the checks
+- [x] 3. Add the checks
   - [x] 3.1 Implement read checks RBAC-01, 02, 04, 06 and 07
     - _Requirements: 2.2_
   - [x] 3.2 Implement write checks RBAC-03, 05 and 08 with approval
     - _Requirements: 2.2, 4.1_
-  - [ ] 3.3 Add clean-up and leftover reporting
+  - [x] 3.3 Add clean-up and leftover reporting
     - _Requirements: 4.2_
 
 - [ ] 4. Measure
