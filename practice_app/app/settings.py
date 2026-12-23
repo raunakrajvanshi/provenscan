@@ -38,6 +38,10 @@ class Settings:
     dsn: str
     flaws: FlawSet
     kiosk_ttl: int = 5
+    noisy: bool = False
+    """Add changing values to every reply, as many real products do."""
+    slow: float = 0
+    """About how many seconds every reply takes longer."""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -45,4 +49,6 @@ class Settings:
             dsn=os.environ["DATABASE_URL"],
             flaws=load_flaws(Path(os.environ.get("FLAW_FILE", "/srv/variant/flaws.yaml"))),
             kiosk_ttl=int(os.environ.get("KIOSK_TTL", "5")),
+            noisy=os.environ.get("NOISY") == "yes",
+            slow=float(os.environ.get("SLOW", "0")),
         )

@@ -144,7 +144,7 @@ class DockerBench:
         self._run([*self._app, "--profile", "tools", "down", "-v"])
 
     @contextmanager
-    def open(self, app: KnownApp) -> Generator[_Session]:
+    def open(self, app: KnownApp, *, noisy: bool = False, slow: float = 0) -> Generator[_Session]:
         """The app's flaws and passwords are outside this program only while the app is open.
 
         They aren't put into an image, because Docker would keep a copy in its build cache."""
@@ -157,7 +157,8 @@ class DockerBench:
                 "read_only": True, "bind": {"create_host_path": False},
             }  # fmt: skip
             extra = Path(folder) / "extra.yaml"
-            service = {"image": variants.BASE_IMAGE, "volumes": [mount]}
+            mood = {"NOISY": "yes" if noisy else "no", "SLOW": str(slow)}
+            service = {"image": variants.BASE_IMAGE, "volumes": [mount], "environment": mood}
             extra.write_text(yaml.safe_dump({"services": {"app": service}}))
             self._extra, old = ["-f", str(extra)], self.settings["ACCOUNTS_FILE"]
             self.settings["ACCOUNTS_FILE"] = str(accounts)

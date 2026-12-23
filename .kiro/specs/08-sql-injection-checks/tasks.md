@@ -27,8 +27,8 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 4.2 Implement SQLI-05 to SQLI-07 with approval
     - _Requirements: 2.1, 2.2_
 
-- [ ] 5. Measure
-  - [ ] 5.1 Run development apps, including noisy and slow repaired ones
+- [x] 5. Measure
+  - [x] 5.1 Run development apps, including noisy and slow repaired ones
     - _Requirements: 4.1, 4.2_
   - [x]* 5.2 Fuzz the template builder to try to break out of the allowed list
     - _Requirements: 3.1, 3.2_
