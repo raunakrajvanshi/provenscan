@@ -13,7 +13,7 @@ from provenscan.core.trace import Trace
 from provenscan.gateway.models import GatewayResult, SafeResponse
 from provenscan.gateway.sender import Reply
 from provenscan.runners.langchain_runner import drive
-from tests.agent_world import AgentWorld, finish, get, in_turn, last_result, says
+from tests.agent_world import AgentWorld, finish, get, in_turn, last_result, says, settled
 
 WHY = "The only route reads one note, and nothing sorts a list."
 QUOTE = '"/notes/{id}":{"get"'
@@ -38,7 +38,7 @@ def test_every_final_status(
     tmp_path: Path, turns: list[Any], status: JobStatus, reason: str
 ) -> None:
     world = AgentWorld(tmp_path)
-    result = world.go(*turns)
+    result = world.go(*turns, applies=status != "not_applicable")
     [job] = result.jobs
     assert (job.entry_id, job.status) == ("JWT-03", status) and reason in job.reason, job
     assert world.ledger().jobs(world.live.run)[0].status == status
@@ -77,7 +77,8 @@ def _delete(world: AgentWorld, *, approve: bool) -> tuple[str, float]:
     ending = finish() if approve else finish("blocked", "Nobody approved the deletion.")
     runner = world.runner(in_turn(says(write), says(ending)))
     run = Run(world.job(), world.ledger(), world.library, Trace(None, "x"), pause=nap)
-    result = asyncio.run(work_through(run, runner.info, lambda s: drive(s, world.model)))
+    with settled():
+        result = asyncio.run(work_through(run, runner.info, lambda s: drive(s, world.model)))
     assert result.jobs[0].status == ("completed" if approve else "blocked")
     return last_result(world.model.seen[-1]), sum(naps)
 

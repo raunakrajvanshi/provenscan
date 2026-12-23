@@ -220,14 +220,14 @@ class ClinicWorld:
 
     def __init__(
         self, folder: Path, *flaws: str, number: int = 0, clinic: Clinic | None = None,
-        entries: tuple[str, ...] = ENTRIES,
+        entries: tuple[str, ...] = ENTRIES, key_host: str = "",
     ) -> None:  # fmt: skip
         self.folder, self.clinic = folder, clinic or Clinic(*flaws, number=number)
         self.entries = entries
         self.pack, self.approving = pack(number), True
         self.waits: list[float] = []
         people = {a.alias: (a.username, a.password) for a in seed.accounts(number)}
-        self.live = Live(folder, 8080, sender=self._send, people=people)
+        self.live = Live(folder, 8080, sender=self._send, people=people, key_host=key_host)
         self.library = library_world.World(folder, entries).library
 
     def _send(
@@ -262,8 +262,12 @@ class ClinicWorld:
 
         async def pause(seconds: float) -> None:
             self.waits.append(seconds)
+            self.live.wait(seconds)
 
-        runner = ChecksOnlyRunner(self.library, self.folder / "data", pause=pause)
+        runner = ChecksOnlyRunner(
+            self.library, self.folder / "data", pause=pause,
+            clock=lambda: self.live.now.timestamp(),
+        )  # fmt: skip
         return asyncio.run(runner.run(self.job(*entries, **more)))
 
     def ledger(self) -> Ledger:

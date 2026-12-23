@@ -84,6 +84,11 @@ class CheckCases(_Arguments):
         default=None, max_length=60,
         description="SQLI: an ordinary value that finds something, such as a name or a code",
     )  # fmt: skip
+    quote: str | None = Field(
+        default=None, min_length=20, max_length=300,
+        description="JWT-07: exact words from the project's documents that say sign-out doesn't"
+        " cancel tokens, if there are any",
+    )  # fmt: skip
 
 
 class PlaceRoute(_Arguments):
@@ -141,13 +146,12 @@ OFFERED: dict[str, tuple[type[BaseModel], str]] = {
     ),
     "list_cases": (
         ListCases,
-        "For an RBAC or SQLI test: list the cases that code worked out from the owner's documents,"
-        " and what it can't test.",
+        "List the cases that code worked out for this test from the owner's documents, and what it"
+        " can't test.",
     ),
     "check_cases": (
         CheckCases,
-        "For an RBAC or SQLI test: let code carry out cases, judge them and clean up. It also"
-        " records any finding.",
+        "Let code carry out cases, judge them and clean up. It also records any finding.",
     ),
     "place_route": (
         PlaceRoute,

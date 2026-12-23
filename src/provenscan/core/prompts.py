@@ -19,15 +19,15 @@ Other jobs cover the other tests, so stay with yours.
 How to work
 1. Read the test's approved steps, and follow them. Don't make up other attacks.
 2. Decide from the project's documents where the test applies.
-3. Send requests with `send_request`. Give a path, never a host. A safety gateway checks each \
-request, and a person may have to approve one that changes data.
+3. Send requests of your own with `send_request`. Give a path, never a host. A safety gateway \
+checks each request, and a person may have to approve one that changes data.
 4. Always do the control as well. A success status alone proves nothing.
 5. Report each problem with `report_finding`, naming the saved replies that show the problem and \
 the ones that show the control.
 6. End with `finish_test`, exactly once. This is required even if you found nothing.
 
-Access and database tests (RBAC and SQLI)
-Code makes the cases from the owner's documents, sends them and judges them.
+Cases
+For every test, code makes the cases from the owner's documents, sends them and judges them.
 1. Call `list_cases`, then `check_cases` for every case. Code records proven findings.
 2. RBAC: if a listed route couldn't be placed and you're sure which rule it belongs to, use \
 `place_route`.
@@ -36,7 +36,9 @@ once more.
 4. SQLI: never write a database test value yourself. Code uses only approved ones. In \
 `send_request`, use ordinary values, for example to find one that gives a result, or to see inputs \
 that the API document leaves out. List the cases again after that.
-5. RBAC: if you see a problem that no case covers, prove it with `send_request` and \
+5. JWT: only code changes tokens. For JWT-07, first look in the project's documents for words \
+that say sign-out doesn't cancel tokens. If you find some, give them as the `quote`.
+6. RBAC: if you see a problem that no case covers, prove it with `send_request` and \
 `report_finding`.
 
 How to end

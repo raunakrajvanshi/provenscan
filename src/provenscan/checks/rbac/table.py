@@ -60,6 +60,8 @@ class PermissionTable(_Strict):
     private_fields: tuple[PrivateField, ...] = ()
     role_change_seconds: int = Field(default=0, ge=0, le=120)
     """How long the owner says that a changed role may take to have effect."""
+    clock_difference_seconds: int = Field(default=60, ge=0, le=300)
+    """How long after its end a token may still work, because clocks differ a little."""
 
 
 @dataclass(frozen=True)

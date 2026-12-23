@@ -2,9 +2,12 @@
 
 import asyncio
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -12,8 +15,10 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable
 
+from provenscan.checks.shared import CheckResult, Hints
 from provenscan.core.planner import Ledger
 from provenscan.core.runner import RunJob, RunResult, TesterPack
+from provenscan.core.session import JobSession
 from provenscan.gateway.models import GatewayResult, Limits
 from provenscan.gateway.scope import Address
 from provenscan.gateway.sender import Reply
@@ -97,6 +102,43 @@ def last_result(messages: list[BaseMessage]) -> str:
     return found[-1] if found else ""
 
 
+class Settled:
+    """Stands in for a checker whose one case is done, because these tests are about the loop."""
+
+    def __init__(self, entry: str, *, applies: bool = True) -> None:
+        self.case_ids = [f"{entry}.1"] if applies else []
+        self.results = {f"{entry}.1": CheckResult(
+            case_id=f"{entry}.1", entry_id=entry, what="a page", endpoint="GET /", accounts=(),
+            verdict="no_flaw", reason="nothing was wrong",
+        )}  # fmt: skip
+
+    async def sections(self, _entry: str) -> dict[str, Sequence[object]]:
+        return {"Cases of this test": self.case_ids}
+
+    async def carry_out(self, case_id: str, _hints: Hints) -> CheckResult:
+        return self.results[case_id]
+
+
+@contextmanager
+def settled(*, applies: bool = True) -> Generator[None]:
+    def make(session: JobSession, _area: str) -> Settled:
+        return Settled(session.entry.id, applies=applies)
+
+    with patch.object(JobSession, "_make_checker", make):
+        yield
+
+
+@dataclass(frozen=True)
+class LoopRunner(LangChainRunner):
+    """The real runner, without the checks that other tests cover."""
+
+    applies: bool = True
+
+    async def run(self, job: RunJob) -> RunResult:
+        with settled(applies=self.applies):
+            return await super().run(job)
+
+
 class AgentWorld:
     """One run in front of a stand-in app that answers from `pages`."""
 
@@ -157,7 +199,7 @@ class AgentWorld:
         if script:
             self.model = ScriptedModel(script=script, seen=[], offered=[])
         details: dict[str, Any] = {"data": self.folder / "data"} | more
-        return LangChainRunner(self.model, "scripted", self.library, **details)
+        return LoopRunner(self.model, "scripted", self.library, **details)
 
     def go(self, *turns: Turn, job: RunJob | None = None, **more: Any) -> RunResult:  # noqa: ANN401
         runner = self.runner(in_turn(*turns) if turns else None, **more)

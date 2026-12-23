@@ -4,11 +4,12 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from time import monotonic
+from time import monotonic, time
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from pydantic import ValidationError
 
+from provenscan.checks.jwt.run import JwtChecker, Known
 from provenscan.checks.rbac.api import read_api
 from provenscan.checks.rbac.run import Checker
 from provenscan.checks.rbac.table import load_access
@@ -21,8 +22,9 @@ from provenscan.core.planner import CandidateFinding, Ledger
 from provenscan.core.runner import JobStatus, RunJob
 from provenscan.core.tools import OFFERED, NotSent, Tool, ToolFault
 from provenscan.core.trace import Trace
-from provenscan.gateway.models import GatewayResult, SafeResponse, SignInAttempt
+from provenscan.gateway.models import Forge, GatewayResult, SafeResponse, SignInAttempt
 from provenscan.gateway.redaction import Redactor
+from provenscan.gateway.tokens import WeakSecrets
 from provenscan.library.catalogue import CatalogueEntry, LibraryError
 
 if TYPE_CHECKING:  # searching needs large packages, which only a real run loads
@@ -42,6 +44,8 @@ class Library(Protocol):
 
     def sql_templates(self) -> TemplateSet: ...
 
+    def weak_secrets(self) -> WeakSecrets: ...
+
     def search(
         self, query: str, *, project_id: str, kinds: "Collection[Literal['guide', 'project']]"
     ) -> "Sequence[Passage]": ...
@@ -59,6 +63,9 @@ class Run:
     per_run: Limits = PER_RUN
     since: float = field(default_factory=monotonic)
     pause: Callable[[float], Awaitable[None]] = asyncio.sleep
+    clock: Callable[[], float] = time
+    known: Known = field(default_factory=Known)
+    """What the token tests found out about the pages, so that each one doesn't ask again."""
     documents: str = ""
     briefing: str = ""
 
@@ -121,7 +128,7 @@ class JobSession:
             "check_cases": self._check_cases, "place_route": self._place_route,
             "report_finding": self._report_finding, "finish_test": self._finish_test,
         }  # fmt: skip
-        self._checker = self._make_checker(entry.id.partition("-")[0])
+        self._checker: CaseChecker = self._make_checker(entry.id.partition("-")[0])
         self.tools = tuple(
             Tool(name, text, arguments, calls[name]) for name, (arguments, text) in OFFERED.items()
         )
@@ -164,13 +171,8 @@ class JobSession:
         self._end("refused", f"the model refused this test: {why or 'no reason given'}")
 
     @property
-    def has_checks(self) -> bool:
-        """Is there code that can carry out this test's cases?"""
-        return self._checker is not None
-
-    @property
     def case_ids(self) -> list[str]:
-        return self._checker.case_ids if self._checker else []
+        return self._checker.case_ids
 
     def give_up(self, why: str) -> None:
         """End the test without an answer. It counts as not covered."""
@@ -267,6 +269,10 @@ class JobSession:
                 raise ToolFault(
                     "only code sends database tests, from approved ones. Use check_cases"
                 )
+        if isinstance(self._checker, JwtChecker) and any(
+            name.lower() in ("authorization", "cookie") for name in asked.headers
+        ):
+            raise ToolFault("only code sends changed tokens. Use check_cases")
         sent = await self._deliver(
             asked.method, asked.path, asked.query, asked.account, asked.headers, asked.body
         )
@@ -278,6 +284,7 @@ class JobSession:
         self, method: str, path: str, query: Mapping[str, str], account: str | None,
         headers: Mapping[str, str], body: str | None, *, new_session: bool = False,
         session: str | None = None, attempt: SignInAttempt | None = None,
+        keep_token: bool = False, forge: Forge | None = None,
     ) -> Sent:  # fmt: skip
         """The only way out, for the AI's own requests and for the checks."""
         job = self._run.job
@@ -288,13 +295,17 @@ class JobSession:
         who = account or (f"session {session}" if session else "a signed-out visitor")
         if attempt:
             who = f"{attempt.account} with the {attempt.password} password{attempt.ending}"
+        if forge:
+            detail = {"no-signature": forge.spelling, "own-key": forge.via}.get(forge.kind, "")
+            who += f" with a changed token ({' '.join([forge.kind, detail]).strip()})"
         if body is not None and "content-type" not in map(str.lower, sending):
             sending["Content-Type"] = "application/json"
         result = await self._ask({
             "run_id": job.run_id, "check_id": self.entry.id, "as_account": account,
             "method": method, "url": url, "headers": sending, "body": body,
             "new_session": new_session, "session": session,
-            "attempt": attempt.model_dump() if attempt else None,
+            "attempt": attempt.model_dump() if attempt else None, "keep_token": keep_token,
+            "forge": forge.model_dump() if forge else None,
         })  # fmt: skip
         if result.decision != "allowed":
             self._stopped_by_rule = True
@@ -312,13 +323,13 @@ class JobSession:
             raise ToolFault(f"the product didn't answer: {result.reason}")
         reply = _Reply(f"{method} {url.removeprefix(job.base_url)} as {who}", result.response)
         self._replies[result.evidence_id] = reply
-        return Sent(result.evidence_id, result.response, result.session or "")
+        return Sent(
+            result.evidence_id, result.response, result.session or "", result.token
+        )  # fmt: skip
 
     # Checks. Code makes the cases, sends them and judges them.
 
-    def _make_checker(self, area: str) -> CaseChecker | None:
-        if area not in ("RBAC", "SQLI"):
-            return None
+    def _make_checker(self, area: str) -> CaseChecker:
         job = self._run.job
         pack = job.pack
         access = load_access(pack.permissions, pack.accounts, pack.records)
@@ -327,11 +338,13 @@ class JobSession:
             method: str, path: str, *, query: Mapping[str, str] | None = None,
             headers: Mapping[str, str] | None = None, account: str | None = None,
             body: str | None = None, new_session: bool = False, session: str | None = None,
-            attempt: SignInAttempt | None = None,
+            attempt: SignInAttempt | None = None, keep_token: bool = False,
+            forge: Forge | None = None,
         ) -> Sent:  # fmt: skip
             return await self._deliver(
                 method, path, query or {}, account, headers or {}, body,
                 new_session=new_session, session=session, attempt=attempt,
+                keep_token=keep_token, forge=forge,
             )  # fmt: skip
 
         routes = [
@@ -343,15 +356,17 @@ class JobSession:
         if area == "SQLI":
             templates = self._run.library.sql_templates()
             return SqlChecker(access, routes, pack.openapi, templates, send, left)
+        if area == "JWT":
+            # Without an approved list, this raises, and the test doesn't run.
+            weak = self._run.library.weak_secrets().digest if self.entry.id == "JWT-04" else ""
+            return JwtChecker(
+                access, routes, pack.openapi, send, left, pause=self._run.pause,
+                clock=self._run.clock, known=self._run.known, weak_list=weak,
+            )  # fmt: skip
         return Checker(access, routes, send, left, self._run.pause)
 
-    def _checks(self) -> CaseChecker:
-        if not self._checker:
-            raise ToolFault("this is only for the RBAC and SQLI tests")
-        return self._checker
-
     async def _list_cases(self, _: tools.ListCases) -> str:
-        checker = self._checks()
+        checker = self._checker
         known = set(checker.results)
         parts = await checker.sections(self.entry.id)
         for name in [name for name in checker.results if name not in known]:
@@ -361,7 +376,7 @@ class JobSession:
         )
 
     async def _place_route(self, asked: tools.PlaceRoute) -> str:
-        checker = self._checks()
+        checker = self._checker
         if not isinstance(checker, Checker):
             raise ToolFault("this is only for the RBAC tests")
         new = checker.place(asked.route, asked.resource, asked.action)
@@ -371,10 +386,12 @@ class JobSession:
         return f"Placed. New cases over all tests: {len(new)}. List the cases again."
 
     async def _check_cases(self, asked: tools.CheckCases) -> str:
-        checker = self._checks()
+        checker = self._checker
         if unknown := [name for name in asked.cases if name not in checker.case_ids]:
             raise ToolFault(f"not in this test's list of cases: {', '.join(unknown)[:200]}")
-        hints = Hints(asked.query, asked.body, asked.value)
+        if asked.quote and asked.quote not in self._run.documents:
+            raise ToolFault("the quote must be exact words from the project's documents")
+        hints = Hints(asked.query, asked.body, asked.value, asked.quote)
         lines: list[str] = []
         for name in dict.fromkeys(asked.cases):
             result = checker.results.get(name)
@@ -396,12 +413,13 @@ class JobSession:
                 entry_id=result.entry_id, endpoint=result.endpoint, accounts=result.accounts,
                 claim=shown.reason, evidence_ids=result.evidence_ids,
                 control_evidence_ids=result.control_evidence_ids, proven=result.proven,
+                design_risk=result.design_risk,
             ))  # fmt: skip
 
     def _finish_checks(self, asked: tools.FinishTest) -> bool:
-        """Can an access test end like this? Return True if that settles it."""
+        """Can a test with these cases end like this? Return True if that settles it."""
         checker = self._checker
-        if not checker or asked.status not in ("completed", "not_applicable"):
+        if asked.status not in ("completed", "not_applicable"):
             return False
         if not checker.case_ids:
             if asked.status == "completed":
@@ -483,9 +501,6 @@ class JobSession:
         for item in asked.evidence:
             if item not in self._replies and (len(item) < 8 or item not in self._run.documents):
                 raise ToolFault(f"this isn't a reply from this test or an exact quote: {item[:80]}")
-        # An access test's own cases say more about why nothing was answered.
-        if asked.status == "completed" and not self._replies and not self._checker:
-            raise ToolFault("no request was answered, so the test can't be completed")
         if asked.status == "not_applicable" and not asked.evidence:
             raise ToolFault("say why with evidence IDs or exact quotes from the documents")
         if asked.status == "blocked" and not self._stopped_by_rule:

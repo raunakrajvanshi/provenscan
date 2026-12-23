@@ -16,7 +16,6 @@ from provenscan.checks.shared import (
     Leftovers,
     Notes,
     Send,
-    Sent,
     Worker,
     new_mark,
 )
@@ -487,7 +486,7 @@ class SqlChecker(Worker):
             try:
                 seen = await self._ask("GET", page.path, None, session=sent.session, proof=proof)
             finally:
-                if await self._sign_out(sent):
+                if await self.sign_out(sent.session):
                     self._left.clear(left)
             same = shape(seen.response, ignore=ignore) == shape(mine.response, ignore=ignore)
             return "its own" if same else "another"
@@ -512,17 +511,6 @@ class SqlChecker(Worker):
             reason = f"it opened a session, but not {person.alias}'s. A person should look at this"
             verdict = judged("inconclusive", reason)
         return _Found("SQLI-05", verdict, self._notes)
-
-    async def _sign_out(self, opened: Sent) -> bool:
-        for route in self.routes:
-            last = route.path.rsplit("/", 1)[-1].lower().replace("-", "").replace("_", "")
-            if route.method == "POST" and last in ("logout", "signout"):
-                try:
-                    reply = await self._ask("POST", route.path, None, session=opened.session)
-                except ToolFault:
-                    return False
-                return answered(reply.response)
-        return False
 
     # Text that is saved now and used later
 

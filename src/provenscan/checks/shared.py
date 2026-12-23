@@ -13,7 +13,7 @@ from provenscan.checks.rbac.api import Route
 from provenscan.checks.rbac.compare import answered, data
 from provenscan.checks.rbac.table import Access, Account
 from provenscan.core.tools import ToolFault
-from provenscan.gateway.models import SafeResponse, SignInAttempt
+from provenscan.gateway.models import Forge, SafeResponse, SignInAttempt, TokenInfo
 
 Verdict = Literal["flaw", "no_flaw", "inconclusive", "needs_owner", "skipped", "blocked"]
 
@@ -24,6 +24,8 @@ class Sent:
     response: SafeResponse
     session: str = ""
     """A harmless name for the session that was used or opened."""
+    token: TokenInfo | None = None
+    """About that session's token, if it's a JSON Web Token."""
 
 
 class Send(Protocol):
@@ -31,7 +33,8 @@ class Send(Protocol):
         self, method: str, path: str, *, query: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None, account: str | None = None,
         body: str | None = None, new_session: bool = False, session: str | None = None,
-        attempt: SignInAttempt | None = None,
+        attempt: SignInAttempt | None = None, keep_token: bool = False,
+        forge: Forge | None = None,
     ) -> Sent:  # fmt: skip
         """Send through the gateway. Raises `ToolFault` if there's no reply."""
         ...
@@ -52,6 +55,8 @@ class Hints:
     query: Mapping[str, str] = field(default_factory=dict[str, str])
     body: str | None = None
     value: str | None = None
+    quote: str | None = None
+    """Words of the owner's documents, which code has found there."""
 
 
 class CheckResult(BaseModel):
@@ -68,6 +73,8 @@ class CheckResult(BaseModel):
     control_evidence_ids: tuple[str, ...] = ()
     proven: bool = False
     """The proof worked repeatedly, the controls held, and nothing in it rests on the AI's word."""
+    design_risk: bool = False
+    """The documents describe this behaviour, so a reviewer decides how serious it is."""
 
 
 class CaseChecker(Protocol):
@@ -116,11 +123,12 @@ class Worker:
         query: Mapping[str, str] | None = None, headers: Mapping[str, str] | None = None,
         body: Mapping[str, object] | None = None, new_session: bool = False,
         session: str | None = None, attempt: SignInAttempt | None = None,
+        keep_token: bool = False, forge: Forge | None = None,
     ) -> Sent:  # fmt: skip
         sent = await self._send(
             method, path, query=query, headers=headers, account=account.alias if account else None,
             body=None if body is None else json.dumps(body), new_session=new_session,
-            session=session, attempt=attempt,
+            session=session, attempt=attempt, keep_token=keep_token, forge=forge,
         )  # fmt: skip
         (self._notes.proof if proof else self._notes.control).append(sent.evidence_id)
         return sent
@@ -150,6 +158,26 @@ class Worker:
                 if names:
                     return names[0], mine
         raise ToolFault(f"no page shows {account.alias} its own role")
+
+    @property
+    def sign_outs(self) -> list[Route]:
+        """The product's own sign-out requests."""
+        found: list[Route] = []
+        for route in self.routes:
+            last = route.path.rsplit("/", 1)[-1].lower().replace("-", "").replace("_", "")
+            if route.method == "POST" and last in ("logout", "signout"):
+                found.append(route)
+        return found
+
+    async def sign_out(self, session: str) -> bool:
+        """End a session with the first of them, and say whether the product agreed."""
+        for route in self.sign_outs[:1]:
+            try:
+                reply = await self._ask("POST", route.path, None, session=session)
+            except ToolFault:
+                return False
+            return answered(reply.response)
+        return False
 
     @asynccontextmanager
     async def _undo(self, left: str, undo: Callable[[], Awaitable[bool]]) -> AsyncGenerator[None]:

@@ -227,7 +227,6 @@ def test_an_ending_must_be_possible(world: AgentWorld) -> None:
     why = "There is nothing like this in the product."
     told = results(
         world,
-        finish(),
         finish("not_applicable", why),
         finish("not_applicable", why, "a quote that nobody wrote"),
         finish("blocked", why),
@@ -236,7 +235,7 @@ def test_an_ending_must_be_possible(world: AgentWorld) -> None:
         get(),
     )
     for text, wanted in zip(told, (
-        "no request was answered", "say why with evidence", "exact quote", "nothing was blocked",
+        "say why with evidence", "exact quote", "nothing was blocked",
         "status", "reason", "Evidence E-",
     ), strict=True):  # fmt: skip
         assert wanted in text
@@ -244,7 +243,8 @@ def test_an_ending_must_be_possible(world: AgentWorld) -> None:
 
 def test_not_applicable_keeps_its_evidence_for_the_reviewer(world: AgentWorld) -> None:
     quote = '"/notes/{id}":{"get"'
-    result = world.go(says(finish("not_applicable", "The only route has no list to sort.", quote)))
+    ending = says(finish("not_applicable", "The only route has no list to sort.", quote))
+    result = world.go(ending, applies=False)
     assert result.jobs[0].status == "not_applicable"
     [job] = world.ledger().jobs(world.live.run)
     assert job.evidence == (quote,) and job.accepted is None

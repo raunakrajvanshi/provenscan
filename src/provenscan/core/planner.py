@@ -73,6 +73,8 @@ class CandidateFinding(BaseModel):
     control_evidence_ids: tuple[str, ...]
     proven: bool = False
     """Only code sets this, after it has repeated the proof itself."""
+    design_risk: bool = False
+    """The documents describe this behaviour, so a reviewer rates it."""
 
 
 class Coverage(BaseModel):

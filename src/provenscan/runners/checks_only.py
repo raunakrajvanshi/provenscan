@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
+from time import time
 
 from provenscan.core.engine import work_through
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits
@@ -16,9 +17,6 @@ from provenscan.core.trace import Trace
 
 
 async def drive(session: JobSession) -> None:
-    if not session.has_checks:
-        session.give_up("code has no checks of its own for this test yet")
-        return
     await session.call("list_cases", {})
     for case in session.case_ids:
         await session.call("check_cases", {"cases": [case]})
@@ -36,6 +34,7 @@ class ChecksOnlyRunner:
     per_job: Limits = PER_JOB
     per_run: Limits = PER_RUN
     pause: Callable[[float], Awaitable[None]] = asyncio.sleep
+    clock: Callable[[], float] = time
 
     info = RunnerInfo(name="checks-only", model="none", prompt="none", tokens_per_app=0)
 
@@ -44,6 +43,6 @@ class ChecksOnlyRunner:
         run = Run(
             job, Ledger(data / "runs.db" if data else None), self.library,
             Trace(data / "traces" if data else None, job.run_id), self.per_job, self.per_run,
-            pause=self.pause,
+            pause=self.pause, clock=self.clock,
         )  # fmt: skip
         return await work_through(run, self.info, drive)
