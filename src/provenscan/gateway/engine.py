@@ -6,6 +6,7 @@ ends it. Any fault is also a "no".
 
 import json
 import logging
+import secrets
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -16,13 +17,14 @@ from pydantic import ValidationError
 
 from provenscan.consent.service import ConsentService
 from provenscan.gateway import approvals, limits, risk
-from provenscan.gateway.accounts import Accounts
+from provenscan.gateway.accounts import Account, Accounts, SignIn
 from provenscan.gateway.addresses import Resolver, approved_address, look_up
 from provenscan.gateway.models import (
     Blocked,
     GatewayRequest,
     GatewayResult,
     SafeResponse,
+    SignInAttempt,
 )
 from provenscan.gateway.records import Hold, Records, Run, Session
 from provenscan.gateway.redaction import GONE, Redactor
@@ -79,6 +81,7 @@ class Gateway:
         self._clock, self._resolve, self._sender = clock, resolve, sender
         self._allow_loopback = allow_loopback
         self._sessions: dict[tuple[str, str], tuple[str, float, str]] = {}
+        self._opened: dict[tuple[str, str], str] = {}
         passwords = accounts.accounts.values() if accounts else ()
         self._redact = Redactor(a.password.get_secret_value() for a in passwords)
 
@@ -120,7 +123,8 @@ class Gateway:
         return GatewayRequest(
             run_id=request.run_id, check_id=request.check_id, method=method, url=url,
             headers=headers, as_account=request.as_account if same_origin else None,
-            new_session=request.new_session,
+            new_session=request.new_session and same_origin,
+            session=request.session if same_origin else None,
             body=request.body if method == request.method else None,
         )  # fmt: skip
 
@@ -135,6 +139,12 @@ class Gateway:
                     return _Outcome(self._held(early))
                 token, name = self._session(request)
                 headers["Authorization"] = f"Bearer {token}"
+            if request.session:
+                if not (token := self._opened.get((request.run_id, request.session))):
+                    raise Blocked("account", "no attempt in this run opened a session of this name")
+                name, headers["Authorization"] = request.session, f"Bearer {token}"
+            if request.attempt:
+                headers["Content-Type"] = "application/json"
             passed = self._decide(request, signing_in=signing_in, go=True)
             if isinstance(passed, Hold):
                 return _Outcome(self._held(passed))
@@ -147,6 +157,8 @@ class Gateway:
             return _Outcome(self._blocked(request, no))
         try:
             sent = self._send(request, headers, passed)
+            if request.attempt:
+                return sent
             return replace(sent, result=sent.result.model_copy(update={"session": name}))
         except Exception:
             _log.exception("the gateway had a fault after sending")
@@ -176,14 +188,18 @@ class Gateway:
         address = parse_url(request.url)
         check_scope(address, decision.targets, decision.off_limits)
         check_headers(request.headers)
-        if request.as_account and any(h.lower() in _CREDENTIALS for h in request.headers):
+        signed_in = request.as_account or request.session or request.attempt
+        if signed_in and any(h.lower() in _CREDENTIALS for h in request.headers):
             raise Blocked("headers", "use either an account or your own credential, not both")
+        if request.attempt:
+            self._account(request.attempt.account)
         ip = approved_address(
             address.host, address.port, run.pins.get(address.host, []), self._resolve,
             allow_loopback=self._allow_loopback,
         )  # fmt: skip
         check_method(request.method)
-        parts = (address.sent, request.headers, request.body)
+        written = request.attempt.ending if request.attempt else request.body
+        parts = (address.sent, request.headers, written)
         delay = risk.requested_delay(*parts)
         endpoint = risk.endpoint(address.origin, address.path)
         why = "" if signing_in else risk.changes_data(request.method, *parts)
@@ -211,7 +227,8 @@ class Gateway:
     def _send(
         self, request: GatewayRequest, headers: Mapping[str, str], passed: _Passed
     ) -> _Outcome:
-        body = None if request.body is None else request.body.encode()
+        text = self._filled(request.attempt) if request.attempt else request.body
+        body = None if text is None else text.encode()
         reply = self._sender(
             passed.address, passed.ip, request.method, headers, body, passed.run.limits
         )
@@ -219,6 +236,7 @@ class Gateway:
             self._sessions.pop(
                 (request.run_id, request.as_account), None
             )  # sign in afresh next time
+        opened = self._open_session(request.run_id, reply) if request.attempt else None
         response = self._safe(reply) if reply.status is not None else None
         failed = reply.status is None or reply.status >= 500
         with self._records.open() as db:
@@ -240,7 +258,7 @@ class Gateway:
                 db.log(now, "pause", run=run.id, reason=trouble)
         result = GatewayResult(
             decision="allowed", rule=passed.rule, evidence_id=passed.evidence_id, response=response,
-            reason=reply.note or "sent",
+            reason=reply.note or "sent", session=opened,
         )  # fmt: skip
         return _Outcome(result, passed.address, reply)
 
@@ -257,6 +275,32 @@ class Gateway:
             seconds=round(reply.seconds, 3),
         )
 
+    def _account(self, alias: str) -> tuple[Account, SignIn]:
+        if self._accounts is None or alias not in self._accounts.accounts:
+            raise Blocked("account", "there is no test account with this alias")
+        return self._accounts.accounts[alias], self._accounts.sign_in
+
+    def _filled(self, attempt: SignInAttempt) -> str:
+        account, _ = self._account(attempt.account)
+        right = account.password.get_secret_value()
+        password = right if attempt.password == "right" else f"wrong-{secrets.token_urlsafe(12)}"
+        return json.dumps({attempt.username_field: account.username + attempt.ending,
+                           attempt.password_field: password})  # fmt: skip
+
+    def _open_session(self, run_id: str, reply: Reply) -> str | None:
+        """Keep the token of an attempt that worked, and give the session a harmless name."""
+        assert self._accounts is not None
+        try:
+            token = json.loads(reply.body)[self._accounts.sign_in.token_field]
+        except (ValueError, KeyError, TypeError):
+            return None
+        if reply.status is None or reply.status >= 300 or not isinstance(token, str) or not token:
+            return None
+        self._redact.learn(token)
+        name = f"S-{uuid.uuid4().hex[:8]}"
+        self._opened[run_id, name] = token
+        return name
+
     def _session(self, request: GatewayRequest) -> tuple[str, str]:
         """Sign in as the alias, or reuse a recent session. The tester never sees the token.
 
@@ -267,9 +311,7 @@ class Gateway:
         token, until, name = self._sessions.get(key, ("", 0.0, ""))
         if token and now < until and not request.new_session:
             return token, name
-        if self._accounts is None or alias not in self._accounts.accounts:
-            raise Blocked("account", "there is no test account with this alias")
-        account, how = self._accounts.accounts[alias], self._accounts.sign_in
+        account, how = self._account(alias)
         body = {how.username_field: account.username,
                 how.password_field: account.password.get_secret_value()}  # fmt: skip
         outcome = self._one(
@@ -309,6 +351,8 @@ class Gateway:
             "check": request.check_id,
             "account": request.as_account,
             "new_session": request.new_session,
+            "attempt": request.attempt.model_dump() if request.attempt else None,
+            "session": request.session,
             "method": request.method,
             "url": clean(request.url),
             "headers": {

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Name = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
 MAX_DELAY_SECONDS = 3
@@ -15,6 +15,20 @@ class Blocked(Exception):
     def __init__(self, rule: str, reason: str) -> None:
         super().__init__(reason)
         self.rule, self.reason = rule, reason
+
+
+class SignInAttempt(BaseModel):
+    """Try a sign-in form as a test account. The gateway fills in the name and the password, so the
+    tester never learns either. If it works, the session gets a name, and the token stays here."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    account: Name
+    password: Literal["right", "wrong"]
+    ending: str = Field(default="", max_length=100)
+    """Text to add after the account's username."""
+    username_field: str = Field(default="username", max_length=100)
+    password_field: str = Field(default="password", max_length=100)
 
 
 class GatewayRequest(BaseModel):
@@ -31,6 +45,19 @@ class GatewayRequest(BaseModel):
     url: str = Field(max_length=8000)
     headers: dict[str, str] = Field(default_factory=dict, max_length=50)
     body: str | None = None
+    attempt: SignInAttempt | None = None
+    session: Name | None = None
+    """Use the session that an attempt in this run opened."""
+
+    @model_validator(mode="after")
+    def _one_identity(self) -> "GatewayRequest":
+        if sum(map(bool, (self.as_account, self.attempt, self.session))) > 1:
+            raise ValueError("use an account, an attempt or a session, not several")
+        if self.attempt and (self.method != "POST" or self.body is not None):
+            raise ValueError("an attempt is a POST, and the gateway writes its body")
+        if self.new_session and not self.as_account:
+            raise ValueError("only an account can sign in again")
+        return self
 
 
 class SafeResponse(BaseModel):
