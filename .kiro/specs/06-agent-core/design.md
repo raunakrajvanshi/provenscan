@@ -24,7 +24,7 @@ consent -> planner -> 23 jobs -> [agent loop per job] -> candidate findings -> v
 | `runners/langchain_runner.py` | Drives one job with `create_agent` |
 | `runners/ready.py`, `runners/cli.py` | What a real run still needs, and the `provenscan agent` commands |
 
-The tools of this module: `look_up_test`, `search_library`, `send_request`, `read_evidence`, `compare_replies`, `report_finding`, `finish_test`. Module 07 adds `list_access_cases`, `check_access` and `place_route`. Modules 08 and 09 add their own, for example to alter a login token that the AI never sees.
+The tools of this module: `look_up_test`, `search_library`, `send_request`, `read_evidence`, `compare_replies`, `report_finding`, `finish_test`. Module 07 adds `list_cases`, `check_cases` and `place_route`, and module 08 uses the first two as well. Module 09 adds its own, for example to alter a login token that the AI never sees.
 
 LangChain pieces: `create_agent`, `ModelRefusalMiddleware`, prompt caching, and one middleware of ours that connects the loop to `core/session.py`.
 

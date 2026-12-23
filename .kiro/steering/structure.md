@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -17,6 +17,7 @@ provenscan/
     core/                 06  framework-neutral tools, plan and limits
     runners/              06, 15
     checks/{rbac,sqli,jwt}/   07, 08, 09
+    checks/shared.py      what they have in common
     findings/             10
     scoring/              11
     reports/              12
@@ -27,7 +28,8 @@ provenscan/
     guides/               outside sources, each pinned to one version
     sample_project/       invented documents for measuring search
     questions.yaml        labelled questions
-    approvals.yaml        written when a reviewer approves a test
+    sql_templates.yaml    the only database text that may be sent
+    approvals.yaml        written when a reviewer approves a test or the templates
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
   data/                   consent records, the search database, plans, traces and all keys, never in git

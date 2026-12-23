@@ -63,6 +63,8 @@ accounts:
 ```
 The gateway signs in, adds the token, and removes passwords and tokens from every reply. It keeps each session for a while. With `new_session`, a request signs in afresh and leaves the kept one alone. The result names the session, so a check can tell the two apart without seeing a token.
 
+**Trying a sign-in form:** with `attempt`, the gateway fills in the account's username, an optional ending, and the right or a wrong password. A person approves each attempt. If it opens a session, the result has only its name, and `session` uses it in later requests of the same run.
+
 ## Check it
 ```bash
 uv run pytest        # includes the bypass suite. Release rule: zero escapes
@@ -70,7 +72,7 @@ deploy/check.sh      # the real containers, in about 40 seconds
 ```
 
 ## Limits of this version
-- **It can't recognise every dangerous database command.** It holds the ones it knows, but clever text can hide one. The SQL checks (module 08) must build tests only from approved templates, and targets must be test copies.
+- **It can't recognise every dangerous database command.** It holds the ones it knows, but clever text can hide one. The [database checks](../checks/sqli/README.md) build tests only from approved templates, and targets must be test copies.
 - **A delay test may be repeated by the database for each row it reads,** so it can last longer than the number in the request. The run pauses if the target slows down.
 - **The provider tunnel limits where data goes, not what is sent.** Module 06 controls what the AI sees.
 - **Networks that inspect HTTPS:** the tester's container will need the company certificate before it can use the AI provider. Module 06 adds it.

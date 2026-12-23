@@ -59,6 +59,6 @@ If the table or the accounts can't be used, the test is blocked with the reason 
 ## Check it
 ```bash
 uv run pytest tests/test_rbac_*.py
-uv run python deploy/checks/rbac.py          # two apps in real containers, about 2 minutes
-uv run python deploy/checks/rbac.py --all --report reports/rbac-checks.md   # all 8, three times each, about 20 minutes
+uv run python deploy/checks/area.py rbac     # two apps in real containers, about 2 minutes
+uv run python deploy/checks/area.py rbac --all --report reports/rbac-checks.md   # all 8, three times each, about 20 minutes
 ```
