@@ -133,6 +133,18 @@ class Store:
         return [Row(*row) for row in rows]
 
 
+def project_texts(path: Path, project_id: str) -> list[str]:
+    """Only the text of a project's own documents. This needs no search model."""
+    if not path.exists() or not project_id.strip():
+        return []
+    with closing(sqlite3.connect(path, timeout=5)) as db:
+        rows = db.execute(
+            "SELECT p.text FROM passages p JOIN documents d ON d.key = p.document"
+            " WHERE d.project = ? ORDER BY p.key", (project_id.strip(),),
+        ).fetchall()  # fmt: skip
+    return [text for (text,) in rows]
+
+
 def _context(title: str, section: str, text: str) -> str:
     """The title and section tell the search model what a short passage is about."""
     return f"{title}: {section}\n{text}"

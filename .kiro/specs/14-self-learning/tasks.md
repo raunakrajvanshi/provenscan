@@ -2,16 +2,16 @@
 
 Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptance criteria in `requirements.md`.
 
-- [ ] 1. Collect feedback
-  - [ ] 1.1 Store decisions with reasons and versions
+- [x] 1. Collect feedback
+  - [x] 1.1 Store decisions with reasons and versions
     - _Requirements: 1.1_
-  - [ ] 1.2 Mark copied project text as data
+  - [x] 1.2 Mark copied project text as data
     - _Requirements: 4.3_
 
-- [ ] 2. Build lessons
-  - [ ] 2.1 Draft lessons from repeated patterns
+- [x] 2. Build lessons
+  - [x] 2.1 Draft lessons from repeated patterns
     - _Requirements: 1.2_
-  - [ ] 2.2 Add approval and private or shared scope
+  - [x] 2.2 Add approval and private or shared scope
     - _Requirements: 1.3, 4.2_
 
 - [ ] 3. Build the false-alarm model

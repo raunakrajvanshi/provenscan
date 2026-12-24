@@ -1952,7 +1952,7 @@ wheels = [
 name = "provenscan"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["code", "dev", "library", "model", "site", "tester"]
+default-groups = ["code", "dev", "learning", "library", "model", "site", "tester"]
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
@@ -1974,6 +1974,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "types-pyyaml" },
+]
+learning = [
+    { name = "scikit-learn" },
 ]
 library = [
     { name = "numpy" },
@@ -2011,6 +2014,7 @@ dev = [
     { name = "ruff", specifier = ">=0.12" },
     { name = "types-pyyaml", specifier = ">=6" },
 ]
+learning = [{ name = "scikit-learn", specifier = ">=1.7" }]
 library = [
     { name = "numpy", specifier = ">=2" },
     { name = "sentence-transformers", specifier = ">=6" },

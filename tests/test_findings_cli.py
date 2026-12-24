@@ -13,6 +13,7 @@ from tests.findings_world import REVIEWER, Desk
 @pytest.fixture
 def name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("PROVENSCAN_RUNS", str(tmp_path))
+    monkeypatch.setenv("PROVENSCAN_CONSENT_DB", str(tmp_path / "consent.db"))
     desk = Desk(ClinicWorld(tmp_path, "RBAC-01"))
     desk.find("RBAC-01")
     return desk.prove()[0].id

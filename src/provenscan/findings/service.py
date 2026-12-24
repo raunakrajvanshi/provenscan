@@ -26,6 +26,8 @@ from provenscan.findings.models import (
 from provenscan.findings.replay import Replay, Replayer, consent_missing
 from provenscan.library.catalogue import CatalogueEntry
 
+CONFIRMED = "confirmed as proven"
+"""The reason of a confirmation without words of its own."""
 _ONLY_AI = "only the AI reported this, and none of our checks can repeat it"
 _AI_PLACED = "it rests on the AI's reading of the product, which code can't confirm"
 _BACK = {
@@ -90,6 +92,13 @@ class FindingsService:
         with self._store.open() as history:
             self._find(history, finding_id)
             return history.entries(finding_id)
+
+    def decisions(self, project: str) -> list[Entry]:
+        """Everything that people changed about this project's findings. Learning uses this."""
+        with self._store.open() as history:
+            return [entry for name in history.newest() if name.startswith("F-")
+                    for entry in history.entries(name)
+                    if entry.by != "code" and entry.body["project"] == project]  # fmt: skip
 
     def evidence(self, evidence_id: str) -> Evidence:
         with self._store.open() as history:
@@ -250,7 +259,7 @@ class FindingsService:
             rating = {"severity": severity, "rated": True} if severity else {}
             return new.model_copy(update={"state": "confirmed", **rating})
 
-        return self._decide(finding_id, by, "confirm", reason or "confirmed as proven", change)
+        return self._decide(finding_id, by, "confirm", reason or CONFIRMED, change)
 
     def reject(self, finding_id: str, by: str, reason: str) -> Finding:
         return self._decide(

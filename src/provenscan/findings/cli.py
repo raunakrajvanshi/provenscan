@@ -1,8 +1,11 @@
 """The `provenscan findings` commands."""
 
 import argparse
+import sqlite3
+import sys
 from typing import Any
 
+from provenscan.consent.models import ConsentError
 from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
 from provenscan.findings.models import SEVERITIES, Finding, FindingError
@@ -75,7 +78,24 @@ def _show(service: FindingsService, finding: Finding) -> None:
             print(f"    and {evidence.left_out} more in the gateway's log")
 
 
+def _learn(project: str) -> None:
+    """Remember the decision. It's saved already, so a fault here mustn't undo it."""
+    from provenscan.learning.cli import classroom  # it needs this module
+
+    try:
+        classroom().collect(project)
+    except (ConsentError, OSError, sqlite3.Error, ValueError) as error:
+        print(f"the decision is saved, but learning couldn't note it: {error}", file=sys.stderr)
+
+
 def run(args: argparse.Namespace) -> int:
+    code = _run(args)
+    if args.action in ("confirm", "reject", "severity", "merge", "split"):
+        _learn(desk().get(args.id).project)
+    return code
+
+
+def _run(args: argparse.Namespace) -> int:
     service = desk()
     match args.action:
         case "list":

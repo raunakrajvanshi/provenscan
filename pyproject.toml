@@ -39,8 +39,11 @@ site = ["jinja2>=3.1"]
 # Only where code is inspected. The exact version, because its answers decide what is looked at.
 code = ["semgrep==1.190.0"]
 
+# Only for training the false-alarm model. Using it needs no package.
+learning = ["scikit-learn>=1.7"]
+
 [tool.uv]
-default-groups = ["code", "dev", "library", "model", "site", "tester"]
+default-groups = ["code", "dev", "learning", "library", "model", "site", "tester"]
 
 [tool.ruff]
 line-length = 100
