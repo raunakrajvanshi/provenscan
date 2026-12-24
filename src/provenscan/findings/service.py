@@ -311,7 +311,7 @@ class FindingsService:
             return self._save(history, new, by, f"split from {finding.id}", reason)
 
     def link_code(self, finding_id: str, places: Iterable[CodePlace], by: str) -> Finding:
-        """Say where a proven problem is in the code. Module 13 finds these places."""
+        """Say where a proven problem is in the code. Code inspection finds these places."""
         with self._store.open() as history:
             finding = self._find(history, finding_id)
             if finding.state not in ("proven", "confirmed"):

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from provenscan.code_inspection.service import CodeInspector, CodeRecord
 from provenscan.consent.store import DELETED
 from provenscan.findings.models import FindingError
 from provenscan.library.catalogue import ENTRY_IDS
@@ -200,3 +201,21 @@ def test_deletions_are_written_down(world: ReportWorld) -> None:
     with world.findings._store.open() as history:  # pyright: ignore[reportPrivateUsage]
         notes = history.entries(DELETED)
     assert {(one.by, one.reason) for one in notes} == {("code", "the agreed time is over")}
+
+
+def test_records_and_forgotten_copies_of_the_code_are_deleted(
+    world: ReportWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = world.live.run
+    record = CodeRecord(run_id=run, project=PROJECT, consent_id="C-1", commit="a" * 40,
+                        folders=("src",))  # fmt: skip
+    world.code.save(record, "inspect", "a test")
+
+    def two(_: CodeInspector) -> int:
+        return 2
+
+    monkeypatch.setattr(CodeInspector, "clean_up", two)
+    assert world.cleanup.run() == ["copies of code that were left behind: 2"]
+    over(world)
+    assert "records of code inspections: 1" in world.cleanup.run()
+    assert world.code.record(run) is None

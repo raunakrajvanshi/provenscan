@@ -1,6 +1,7 @@
 """From a run to a kept score: real findings of the stand-in clinic, and the commands."""
 
 import asyncio
+import shutil
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -10,6 +11,9 @@ from pathlib import Path
 import pytest
 
 from provenscan.cli import main
+from provenscan.code_inspection.cli import inspector
+from provenscan.code_inspection.leads import new_lead
+from provenscan.code_inspection.service import CodeRecord
 from provenscan.consent.store import Store, TamperedError
 from provenscan.core.planner import Ledger
 from provenscan.core.runner import JobStatus
@@ -267,6 +271,33 @@ def test_a_score_can_be_made_and_read(run: str, capsys: pytest.CaptureFixture[st
     assert main(["score", "show", PROJECT]) == 0 and capsys.readouterr().out == made
     assert main(["score", "history", PROJECT]) == 0
     assert "39 out of 100, Stop and fix (draft), rules version 1" in capsys.readouterr().out
+
+
+def test_leads_from_the_code_are_compared_first_and_take_no_points(
+    run: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    findings = FindingsService(Store(tmp_path / "findings.db", about="findings"))
+    [finding] = findings.findings(PROJECT)
+    assert main(["score", "make", run]) == 0
+    before = capsys.readouterr().out
+    leads = (
+        new_lead(1, "RBAC-01", "src/a.py", 7, "no check", finding.endpoints, "rule"),
+        new_lead(2, "SQLI-01", "src/b.py", 9, "built from text", ("GET /x",), "rule"),
+    )
+    record = CodeRecord(run_id=run, project=PROJECT, consent_id="C-1", commit="a" * 40,
+                        folders=("src",), leads=leads)  # fmt: skip
+    inspector().save(record, "scan", "2 leads")
+    assert main(["score", "make", run]) == 1 and "sources.yaml" in capsys.readouterr().err
+    shutil.copy(library_world.DATA / "sources.yaml", tmp_path)
+    for name in ("catalogue", "guides"):
+        shutil.copytree(library_world.DATA / name, tmp_path / name)
+    assert main(["score", "make", run]) == 0
+    assert capsys.readouterr().out.split("\n")[0] == before.split("\n")[0]
+    [place] = findings.get(finding.id).code
+    assert (place.file, place.line) == ("src/a.py", 7)
+    with Store(tmp_path / "scores.db", about="scores").open() as history:
+        last = history.entries(PROJECT)[-1].body["result"]
+    assert [(one["id"], one["code_only"]) for one in last["leads"]] == [("L-2", True)]
 
 
 def test_a_score_keeps_the_version_of_the_tests(run: str, tmp_path: Path) -> None:

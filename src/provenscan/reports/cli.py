@@ -8,6 +8,7 @@ from getpass import getpass
 from pathlib import Path
 from typing import Any
 
+from provenscan.code_inspection.cli import inspector
 from provenscan.consent.service import ConsentService
 from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
@@ -71,7 +72,7 @@ def rooms() -> Rooms:
         return Ledger(data / "runs.db")
 
     agreed = Agreed(consent, gateway)
-    cleanup = Cleanup(agreed, gateway, desk(), office(), ledger, data / "traces")
+    cleanup = Cleanup(agreed, gateway, desk(), office(), ledger, data / "traces", inspector())
     people = People(Store(data / "reports.db", about="reports"), consent)
     return Rooms(people, consent, agreed, cleanup, ledger)
 
@@ -87,7 +88,7 @@ def _serve(port: int) -> None:
     reports = Reports(
         made.people, made.consent, made.agreed, office(), desk(), made.ledger,
         open_catalogue(library), texts, why_not(texts, read_approvals(library / APPROVALS)),
-        read_sources(library),
+        read_sources(library), inspector().record,
     )  # fmt: skip
     print(f"open http://127.0.0.1:{port}, and stop with Ctrl+C")
     uvicorn.run(make_site(reports, made.people, made.cleanup), host="127.0.0.1", port=port,

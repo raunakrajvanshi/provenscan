@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from provenscan.code_inspection.service import CodeInspector
 from provenscan.consent.service import ConsentService
 from provenscan.core.planner import Ledger
 from provenscan.findings.service import FindingsService
@@ -52,12 +53,12 @@ class Agreed:
 class Cleanup:
     def __init__(
         self, agreed: Agreed, gateway: Records, findings: FindingsService, scores: ScoreService,
-        ledger: Callable[[], Ledger], traces: Path,
+        ledger: Callable[[], Ledger], traces: Path, code: CodeInspector,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:  # fmt: skip
         self._agreed, self._gateway = agreed, gateway
         self._findings, self._scores, self._ledger = findings, scores, ledger
-        self._traces, self._clock = traces, clock
+        self._traces, self._code, self._clock = traces, code, clock
 
     def run(self) -> list[str]:
         """Say what was deleted. It may run at any time, and a second run does what is left."""
@@ -71,6 +72,8 @@ class Cleanup:
             "traces": lambda: sum(map(self._drop_trace, runs)),
             "replies and requests kept by the gateway": lambda: sum(map(self._drop_replies, runs)),
             "scores, cut down to a summary": lambda: self._scores.forget(runs),
+            "copies of code that were left behind": self._code.clean_up,
+            "records of code inspections": lambda: self._code.forget(runs),
         }
         notes, problems = list[str](), list[str]()
         for what, step in steps.items():

@@ -7,6 +7,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from provenscan.code_inspection.service import CodeRecord
 from provenscan.findings.models import CodePlace, FindingError
 from provenscan.library.catalogue import ENTRY_IDS
 from provenscan.reports.data import ProjectSummary, project_id
@@ -278,3 +279,12 @@ def test_the_version_of_the_tests(tmp_path: Path) -> None:
         before = version_of(data)
         path.write_text(path.read_text() + "\n# changed\n")
         assert version_of(data) != before
+
+
+def test_the_newest_code_inspection_is_in_the_report(world: ReportWorld) -> None:
+    world.check()
+    record = CodeRecord(run_id=world.live.run, project=PROJECT, consent_id="C-1",
+                        commit="a" * 40, folders=("src",), files=3)  # fmt: skip
+    assert world.report().code is None
+    world.code.save(record, "inspect", "a test")
+    assert world.report().code == record

@@ -48,6 +48,10 @@
 </article>
 {% endfor %}
 {% endif %}
+{% if data.code and data.code.secrets %}
+<h2>Secrets in the code</h2>
+<p>We found {{ data.code.secrets|length }} {{ "password or key" if data.code.secrets|length == 1 else "passwords or keys" }} written in the code. {{ "It takes" if data.code.secrets|length == 1 else "They take" }} no points. Ask the developers to replace {{ "it" if data.code.secrets|length == 1 else "them" }} and to keep such values outside the code. The technical details say where to look.</p>
+{% endif %}
 {% if data.not_tested %}
 <h2>What we don't know</h2>
 <p>These tests weren't completed. So we can't say whether the product has these problems:</p>

@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from provenscan.code_inspection.secrets import our_search
+from provenscan.code_inspection.service import CodeInspector
 from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
 from provenscan.findings.models import Finding
@@ -20,6 +22,7 @@ from provenscan.scoring.rules import read_rules
 from provenscan.scoring.service import SavedScore, ScoreService
 from tests import library_world
 from tests.clinic_world import ClinicWorld
+from tests.code_world import nothing
 from tests.consent_samples import LEAD, OWNER, request
 from tests.findings_world import REVIEWER, Desk, versions
 
@@ -58,13 +61,21 @@ class ReportWorld:
         return Reports(
             self.people, self.consent, self.agreed, self.office(), self.findings, self.ledger,
             library_world.catalogue(*ENTRY_IDS), TEXTS, self.not_approved,
-            read_sources(library_world.DATA),
+            read_sources(library_world.DATA), self.code.record,
+        )  # fmt: skip
+
+    @property
+    def code(self) -> CodeInspector:
+        """Nearly all of these projects are checked without their code."""
+        return CodeInspector(
+            self.consent, Store(self.folder / "code.db", about="code"), self.folder / "copies",
+            (our_search,), look=nothing, clock=lambda: self.live.now, every=0.02,
         )  # fmt: skip
 
     @property
     def cleanup(self) -> Cleanup:
         return Cleanup(self.agreed, self.live.records, self.findings, self.office(), self.ledger,
-                       self.folder / "traces", lambda: self.live.now)  # fmt: skip
+                       self.folder / "traces", self.code, lambda: self.live.now)  # fmt: skip
 
     def check(self, *, without: Collection[str] = (), confirm: bool = True) -> list[Finding]:
         """One whole check: find, repeat, review and score. The other tests are just completed."""

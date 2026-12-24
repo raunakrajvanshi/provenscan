@@ -5,13 +5,21 @@ import os
 from pathlib import Path
 from typing import Any
 
+from provenscan.code_inspection.cli import inspector
 from provenscan.consent.models import ConsentDetails
 from provenscan.consent.service import ConsentService
 from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
 from provenscan.findings.cli import desk
 from provenscan.gateway.records import Records
-from provenscan.library.catalogue import APPROVALS, read_approvals, why_not
+from provenscan.library.catalogue import (
+    APPROVALS,
+    LibraryError,
+    read_approvals,
+    read_entries,
+    source_ids,
+    why_not,
+)
 from provenscan.runners import ready
 from provenscan.scoring.rules import read_rules
 from provenscan.scoring.score import ScoreError, ScoreResult
@@ -39,6 +47,15 @@ def office() -> ScoreService:
         why_not(rules, read_approvals(ready.library() / APPROVALS)),
         tests_version(ready.library()),
     )  # fmt: skip
+
+
+def severity_of(entry_id: str) -> str:
+    """How serious a lead would be if it were proven. It's only shown, so it needs no approval."""
+    data = ready.library()
+    entries, _ = read_entries(data / "catalogue", source_ids(data))
+    if found := [one.severity for one in entries if one.id == entry_id]:
+        return found[0]
+    raise LibraryError(f"the library has no test {entry_id}")
 
 
 def permission(run_id: str) -> ConsentDetails:
@@ -101,7 +118,11 @@ def _show(saved: SavedScore) -> None:
 def run(args: argparse.Namespace) -> int:
     if args.action == "make":
         details = permission(args.run)
-        saved = office().make(details.project, args.run, details.option)
+        code = inspector()
+        if code.record(args.run):
+            code.settle(args.run, desk())
+        found = code.seen_only(args.run, severity_of)
+        saved = office().make(details.project, args.run, details.option, found)
         _show(saved)
         return 1 if saved.result.status == "incomplete" else 0
     scores = office().history(args.project)

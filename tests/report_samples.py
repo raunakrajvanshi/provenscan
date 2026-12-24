@@ -6,6 +6,9 @@ Usage: uv run python -m tests.report_samples     writes examples/report/ again
 from datetime import UTC, datetime
 from pathlib import Path
 
+from provenscan.code_inspection.leads import new_lead
+from provenscan.code_inspection.secrets import Secret
+from provenscan.code_inspection.service import CodeRecord
 from provenscan.findings.models import CodePlace, Evidence, Exchange, Versions
 from provenscan.library.catalogue import ENTRY_IDS
 from provenscan.reports import pages
@@ -53,13 +56,30 @@ def _evidence(place: str) -> Evidence:
     )  # fmt: skip
 
 
+def _code() -> CodeRecord:
+    """What reading the code added: a place for F-1, a lead without a proof, and one secret."""
+    first = new_lead(1, "RBAC-02", "src/admin/export.py", 42, "The check is only made sometimes.",
+                     ("GET /admin/export",), "rule")  # fmt: skip
+    second = new_lead(2, "SQLI-01", "src/search.py", 17, "A value from the request becomes part of "
+                      "the text of a database command.", ("GET /search",), "rule")  # fmt: skip
+    return CodeRecord(
+        run_id="R-1", project=PROJECT, consent_id="C-1", commit="0" * 40, folders=("src",),
+        files=48, left_out={"holds settings of an environment": 1},
+        secrets=(Secret(kind="value of a secret", file="src/mail.py", line=9),),
+        not_inspected=("TypeScript: 3 files",), deleted_at=AT,
+        leads=(first.model_copy(update={"status": "confirmed"}),
+               second.model_copy(update={"status": "needs_review"})),
+    )  # fmt: skip
+
+
 def sample() -> ReportData:
     """One high and one medium problem, one test that was blocked, and Option 2."""
     counted = [
         found("high", name="F-1", endpoints=2).model_copy(update={"entry_id": "RBAC-02"}),
         found("medium", "JWT", name="F-2").model_copy(update={"entry_id": "JWT-06"}),
     ]
-    made = result(*counted, coverage=covered(SQLI_03="missing", JWT_08="not_applicable",
+    seen = found("high", "SQLI", name="L-2", state="unproven", code_only=True)
+    made = result(*counted, seen, coverage=covered(SQLI_03="missing", JWT_08="not_applicable",
                                              option="product_docs_code"))  # fmt: skip
     score = SavedScore(project=PROJECT, run_id="R-1", at=AT, rules_digest=RULES.digest,
                        tests_version="a1b2c3", result=made)  # fmt: skip
@@ -89,7 +109,7 @@ def sample() -> ReportData:
     )  # fmt: skip
     return ReportData(
         project=PROJECT, project_id=project_id(PROJECT), score=score,
-        main_reason=main_reason(made, TEXTS), findings=tuple(findings), tests=tests,
+        main_reason=main_reason(made, TEXTS), findings=tuple(findings), tests=tests, code=_code(),
         others=(OtherFinding(id="F-3", entry_id="RBAC-07", state="rejected",
                              reason="these fields are public"),),
     )  # fmt: skip

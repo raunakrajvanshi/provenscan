@@ -28,10 +28,10 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.4 Produce leads with location and suggested test
     - _Requirements: 4.2_
 
-- [ ] 4. Connect to live testing
-  - [ ] 4.1 Send leads to the check modules and link confirmed ones
+- [x] 4. Connect to live testing
+  - [x] 4.1 Send leads to the check modules and link confirmed ones
     - _Requirements: 4.3_
-  - [ ] 4.2 Mark the rest "needs review"
+  - [x] 4.2 Mark the rest "needs review"
     - _Requirements: 4.4_
 
 - [ ] 5. Measure

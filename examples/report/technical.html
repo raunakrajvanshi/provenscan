@@ -154,6 +154,16 @@ code { font: .88rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
 <h4>Sources</h4>
 <ul><li><a href="https://cwe-api.mitre.org/api/v1/cwe/weakness/672" rel="noreferrer">Operation on a Resource after Expiration or Release</a>, MITRE CWE</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/10-JSON_Web_Tokens.md" rel="noreferrer">Testing JSON Web Tokens</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/07-Session_Timeout.md" rel="noreferrer">Testing Session Timeout</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/JSON_Web_Token_Cheat_Sheet.md" rel="noreferrer">JSON Web Token Cheat Sheet</a>, OWASP Cheat Sheet Series</li></ul>
 </article>
+<h2>Seen only in the code</h2>
+<p>These need a review. They weren't proven on the product, so they take no points.</p>
+<ul><li>L-2: SQLI-01, high, at <code>src/search.py:17</code>. A value from the request becomes part of the text of a database command. Carry out SQLI-01 on GET /search.</li></ul>
+<h2>What was read of the code</h2>
+<p>48 files of commit <code>000000000000</code>. Our copy was deleted on 2027-01-07 14:30 UTC.</p>
+<p>Not copied:</p>
+<ul><li>holds settings of an environment: 1</li></ul><p>Not inspected, so nothing here says that it's clean:</p>
+<ul><li>TypeScript: 3 files</li></ul><h3>Secrets in the code</h3>
+<p>These were replaced in our copy before anything else read it. No scanner finds every secret. Replace each one in the product too, because everybody who can read the code knows it.</p>
+<ul><li><code>src/mail.py:9</code>, value of a secret</li></ul>
 <h2>Findings that don't count</h2>
 <ul><li>F-3: RBAC-07, rejected: these fields are public</li></ul>
 <h2>Every test</h2>

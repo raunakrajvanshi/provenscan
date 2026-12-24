@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from provenscan.code_inspection.secrets import Secret
 from provenscan.findings.models import CodePlace
 from provenscan.reports import pages
 from provenscan.reports.data import ProjectSummary, ReportData, project_id
@@ -119,10 +120,36 @@ def test_the_developer_sees_everything_needed_to_repeat_it() -> None:
         "Sources", "src/admin/export.py:42", "000000000000", "nurse, admin", "2 more requests",
         "No place in the code was linked", "Seen only in the code",
     ):  # fmt: skip
-        assert (wanted in text) == (wanted != "Seen only in the code"), wanted
+        assert wanted in text, wanted
     assert "Blocked nobody approved the delay tests in time" in text
     assert "Not applicable, accepted by Sam Security there is only one product" in text
     assert "F-3: RBAC-07, rejected: these fields are public" in text
+
+
+def test_what_reading_the_code_added() -> None:
+    text = Page(PAGES["technical, full"]).text
+    for wanted in (
+        "L-2: SQLI-01, high, at src/search.py:17", "Carry out SQLI-01 on GET /search.",
+        "take no points", "48 files of commit 000000000000", "Our copy was deleted on",
+        "holds settings of an environment: 1", "TypeScript: 3 files", "src/mail.py:9",
+        "value of a secret", "No scanner finds every secret",
+    ):  # fmt: skip
+        assert wanted in text, wanted
+    assert "L-1" not in text, "it's shown with the finding that it belongs to"
+    assert "We found 1 password or key written in the code. It takes no points." in (
+        Page(PAGES["report, full"]).text
+    )
+
+
+def test_a_copy_that_is_still_there_is_admitted() -> None:
+    data = sample()
+    assert data.code
+    code = data.code.model_copy(update={"deleted_at": None, "secrets": (), "left_out": {}})
+    page = Page(pages.technical(data.model_copy(update={"code": code}))).text
+    assert "Our copy hasn't been deleted yet." in page and "Secrets in the code" not in page
+    without = data.model_copy(update={"code": None})
+    assert "What was read of the code" not in pages.technical(without)
+    assert "Secrets in the code" not in pages.report(without)
 
 
 def test_code_places_only_for_option_2() -> None:
@@ -283,9 +310,15 @@ def test_text_from_outside_stays_text() -> None:
         "endpoints": (EVIL,), "proofs": (proof,), "reviewer": EVIL, "review": EVIL,
         "code": (CodePlace(file=EVIL, line=1, commit="0" * 40),),
     })  # fmt: skip
+    assert data.code
+    code = data.code.model_copy(update={
+        "not_inspected": (EVIL,), "secrets": (Secret(kind=EVIL, file=EVIL, line=1),),
+        "leads": tuple(one.model_copy(update={"file": EVIL, "reason": EVIL,
+                                              "suggested_test": EVIL}) for one in data.code.leads),
+    })  # fmt: skip
     result_ = data.score.result.model_copy(update={"waiting": (EVIL,), "status": "draft"})
     changed = data.model_copy(update={
-        "project": EVIL, "findings": (hostile, *rest), "main_reason": EVIL,
+        "project": EVIL, "findings": (hostile, *rest), "main_reason": EVIL, "code": code,
         "score": data.score.model_copy(update={"result": result_}),
         "tests": tuple(t.model_copy(update={"ending": EVIL, "reason": EVIL, "known": False})
                        for t in data.tests),

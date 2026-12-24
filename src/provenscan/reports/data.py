@@ -9,6 +9,7 @@ from typing import Literal, Protocol
 import yaml
 from pydantic import BaseModel, ConfigDict
 
+from provenscan.code_inspection.service import CodeRecord
 from provenscan.consent.lifecycle import State as ConsentState
 from provenscan.consent.models import Option
 from provenscan.consent.service import ConsentService
@@ -92,6 +93,8 @@ class ReportData(_Strict):
     changed_since: bool = False
     """Findings aren't the same any more as when the score was calculated."""
     plain_not_approved: str = ""
+    code: CodeRecord | None = None
+    """What was found in the code, with Option 2. It holds no code and no value of a secret."""
 
     @property
     def deleted(self) -> bool:
@@ -166,12 +169,13 @@ class Reports:
         self, people: People, consent: ConsentService, agreed: Agreed, scores: ScoreService,
         findings: FindingsService, ledger: Callable[[], Ledger], library: Entries,
         texts: PlainTexts, not_approved: str, sources: dict[str, Source],
+        code: Callable[[str], CodeRecord | None] = lambda _run: None,
     ) -> None:  # fmt: skip
         """`not_approved` says why the plain texts can't be relied on yet. Empty means they can."""
         self._people, self._consent, self._agreed = people, consent, agreed
         self._scores, self._findings, self._ledger = scores, findings, ledger
         self._library, self._texts, self._not_approved = library, texts, not_approved
-        self._sources = sources
+        self._sources, self._code = sources, code
 
     # Every project
 
@@ -238,7 +242,7 @@ class Reports:
         )  # fmt: skip
         return report.model_copy(update={
             "score": newest, "main_reason": main_reason(newest.result, self._texts),
-            "findings": found, "tests": self._tests(newest),
+            "findings": found, "tests": self._tests(newest), "code": self._code(newest.run_id),
             "changed_since": now != {(one.finding_id, one.severity) for one in counted.values()},
             "others": tuple(
                 OtherFinding(id=one.id, entry_id=one.entry_id, state=one.state, reason=_why(one))

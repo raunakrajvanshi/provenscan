@@ -63,7 +63,20 @@
 {% if result.leads %}
 <h2>Seen only in the code</h2>
 <p>These need a review. They weren't proven on the product, so they take no points.</p>
-<ul>{% for one in result.leads %}<li>{{ one.id }}: {{ one.entry_id }}, {{ one.severity }}</li>{% endfor %}</ul>
+<ul>{% for one in result.leads %}<li>{{ one.id }}: {{ one.entry_id }}, {{ one.severity }}{% for lead in (data.code.leads if data.code else ()) if lead.id == one.id %}, at <code>{{ lead.file|shown }}:{{ lead.line }}</code>. {{ lead.reason|shown }} {{ lead.suggested_test|shown }}{% endfor %}</li>{% endfor %}</ul>
+{% endif %}
+{% if data.code %}
+<h2>What was read of the code</h2>
+<p>{{ data.code.files }} files of commit <code>{{ data.code.commit[:12] }}</code>. {% if data.code.deleted_at %}Our copy was deleted on {{ data.code.deleted_at|moment }}.{% else %}<strong>Our copy hasn't been deleted yet.</strong>{% endif %}</p>
+{% if data.code.left_out %}<p>Not copied:</p>
+<ul>{% for why, count in data.code.left_out.items() %}<li>{{ why }}: {{ count }}</li>{% endfor %}</ul>{% endif %}
+{% if data.code.not_inspected %}<p>Not inspected, so nothing here says that it's clean:</p>
+<ul>{% for one in data.code.not_inspected %}<li>{{ one|shown }}</li>{% endfor %}</ul>{% endif %}
+{% if data.code.secrets %}
+<h3>Secrets in the code</h3>
+<p>These were replaced in our copy before anything else read it. No scanner finds every secret. Replace each one in the product too, because everybody who can read the code knows it.</p>
+<ul>{% for one in data.code.secrets %}<li><code>{{ one.file|shown }}:{{ one.line }}</code>, {{ one.kind|shown }}</li>{% endfor %}</ul>
+{% endif %}
 {% endif %}
 {% if data.others %}
 <h2>Findings that don't count</h2>
