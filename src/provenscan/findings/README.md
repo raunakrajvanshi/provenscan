@@ -60,6 +60,9 @@ Evidence is deleted [when its agreed time is over](../reports/README.md), and th
 
 `link_code` notes the file and line of a proven problem, for Option 2. [Code inspection](../code_inspection/README.md) does this once a live test has proven the problem.
 
+## Learning from decisions
+Each decision and its reason go on to [self-learning](../learning/README.md). Give the reason in your own words, because copied text of the project is left out there. `provenscan learning queue PROJECT` lists what waits for a review, in a useful order.
+
 ## When the report can be final
 `findings waiting` lists what is left: findings without a review, proofs that must still be repeated, "not applicable" that nobody has decided about, tests that haven't finished, and claims of the run that were never taken in. The [score](../scoring/README.md) uses the same list, and is a draft until it's empty.
 

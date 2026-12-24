@@ -47,7 +47,7 @@ The [permission](../consent/README.md) says how long details are kept after it e
 | Deleted | Kept |
 |---|---|
 | Evidence, claims, plans, traces, saved replies and records of the code inspection | The score without what was found |
-| Findings and their history, once no permission of the project allows keeping them | The permission |
+| Findings, their history, and [what was learned from them](../learning/README.md), once no permission of the project allows keeping them | The permission |
 | | The gateway's log of what was sent, which is our proof of what we did |
 
 **Not included:** the project's documents in the search library (`provenscan library forget --project ...`), files that somebody downloaded, and backups.

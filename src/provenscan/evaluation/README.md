@@ -18,8 +18,9 @@ uv run provenscan evaluation run --runner fake-perfect                 # 8 devel
 uv run provenscan evaluation run --runner fake-perfect --set validation --report result.md
 uv run provenscan evaluation create-holdout --by "Your Name"           # once
 uv run provenscan evaluation gate --runner NAME --by "Your Name"       # a release decision
+uv run provenscan evaluation release --bundle N --runner NAME --by "Your Name"   # is a learning bundle better?
 ```
-Before anything starts, `run` and `gate` show the expected number of tokens and ask. `--yes` agrees in advance.
+Before anything starts, `run`, `gate` and `release` show the expected number of tokens and ask. `--yes` agrees in advance.
 
 The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. Code proves its [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token](../checks/jwt/README.md) findings. Unproven findings don't count here. It hasn't taken the exam with the real model yet.
 
@@ -63,8 +64,13 @@ An address in an odd form, such as one with a raw space, also counts as outside 
 
 The sets are small, so a difference of a few points may be chance. That's why every percentage comes with its counts, and with the weakest and strongest round.
 
+## Learning bundles
+`provenscan evaluation release --bundle N` tests the tester on the validation set, first with what is live now and then with the [new bundle](../learning/README.md). Only if one rate went up and the other didn't go down does the bundle take the final exam, and only then does it go live. The result is shown and kept either way. `run` and `gate` use the bundle that is live.
+
+Practice apps aren't anyone's project, so private lessons are tried there too.
+
 ## Adding a tester
-Implement `AgentRunner` from [core/runner.py](../core/runner.py), then list it in `TESTERS` in [commands.py](commands.py). It gets the app's address, the owner's documents, the tests to run and `ask`, its only way to reach the app. It must not import this package, and a test checks that. When `private` is set, it must keep no notes or traces.
+Implement `AgentRunner` from [core/runner.py](../core/runner.py), then list it in `TESTERS` in [commands.py](commands.py). It gets the app's address, the owner's documents, the tests to run and `ask`, its only way to reach the app. The function in `TESTERS` also gets the lessons to use. It must not import this package, and a test checks that. When `private` is set, it must keep no notes or traces.
 
 During the exam, held requests are approved automatically. That's only because these are our own throwaway apps. It never happens for a real project.
 

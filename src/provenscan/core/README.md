@@ -53,6 +53,9 @@ The model is Claude Opus 5.6. Its provider keeps the data for 30 days, so get ag
 
 These are first guesses. Change them in [limits.py](limits.py) once there are real results. The same mistake twice also ends a job.
 
+## Lessons
+The AI gets the approved advice for its own test from the [learning bundle](../learning/README.md) that is live. It stands below the rules and can't replace them. A project never gets the private advice of another. The bundle's number is saved with the run.
+
 ## If a run is interrupted
 Start it again with the same run ID. Finished jobs are kept, and the interrupted one starts again. Consent is asked for first, and without a clear yes nothing continues. The gateway ends a run after 60 minutes, so this helps only within that time.
 
