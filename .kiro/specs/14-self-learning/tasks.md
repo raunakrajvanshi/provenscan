@@ -14,12 +14,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.2 Add approval and private or shared scope
     - _Requirements: 1.3, 4.2_
 
-- [ ] 3. Build the false-alarm model
-  - [ ] 3.1 Train and test with data split by app
+- [x] 3. Build the false-alarm model
+  - [x] 3.1 Train and test with data split by app
     - _Requirements: 2.1_
-  - [ ] 3.2 Label and order the queue without hiding anything
+  - [x] 3.2 Label and order the queue without hiding anything
     - _Requirements: 2.2_
-  - [ ] 3.3 Add the not-enough-data path
+  - [x] 3.3 Add the not-enough-data path
     - _Requirements: 2.3_
 
 - [ ] 4. Control releases
