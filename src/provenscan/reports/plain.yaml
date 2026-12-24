@@ -1,0 +1,166 @@
+# What each test means, for people who don't build software.
+# Read it with `provenscan library show PLAIN-TEXTS`. A security reviewer approves all texts together.
+id: PLAIN-TEXTS
+version: 1
+texts:
+  RBAC-01:
+    name: People can open records that belong to someone else
+    could_happen: >-
+      Someone with an ordinary account can change a number in a web address or a request and read
+      another person's record. They could go through many records this way.
+    who: The developers of the server part of the product
+    ask_for: On every request, check that this person may open this exact record.
+  RBAC-02:
+    name: Ordinary users can use features meant for a higher role
+    could_happen: >-
+      Someone without the right role can do things that only a manager or administrator should do,
+      because the product doesn't check the role.
+    who: The developers of the server part of the product
+    ask_for: Check the role on the server for every feature, and refuse if nothing allows it.
+  RBAC-03:
+    name: People can give themselves a higher role
+    could_happen: >-
+      Someone can add a role to a request about their own account and become an administrator. After
+      that, they can see and change almost everything.
+    who: The developers of the server part of the product
+    ask_for: Accept only the fields that a user may change, and never take a role from the user.
+  RBAC-04:
+    name: Hidden buttons still work for people who shouldn't have them
+    could_happen: >-
+      The screen hides an action from some people, but the action itself still works. Anyone who
+      knows its address can use it.
+    who: The developers of the server part of the product
+    ask_for: Check the permission on the server too. Hiding a button protects nothing.
+  RBAC-05:
+    name: People who may only read can also change or delete
+    could_happen: >-
+      Someone who should only look at a record can change or remove it. Wrong or missing data could
+      go unnoticed for a long time.
+    who: The developers of the server part of the product
+    ask_for: Check reading, changing and deleting separately, each on the server.
+  RBAC-06:
+    name: One organisation can see the data of another
+    could_happen: >-
+      A user of one clinic or client can see records of another one. For the affected organisations
+      that is a data leak, and it may have to be reported.
+    who: The developers of the server part and of the database
+    ask_for: Limit every query to the organisation of the signed-in user.
+  RBAC-07:
+    name: The product sends private details that the screen doesn't show
+    could_happen: >-
+      The page looks fine, but the data behind it contains private fields. Anyone who looks at the
+      reply with a normal browser can read them.
+    who: The developers of the server part of the product
+    ask_for: Send only the fields that this role needs, not the whole record.
+  RBAC-08:
+    name: People keep their access after their role is taken away
+    could_happen: >-
+      Someone who changes jobs or leaves still has the old access for a while, because the product
+      remembers the old role.
+    who: The team that looks after sign-in
+    ask_for: End old sessions when a role changes, or look up the role again on each request.
+  SQLI-01:
+    name: Typed text can reach the database as a command
+    could_happen: >-
+      What someone types into a field is mixed into a database command. An attacker could read or
+      change data that they should never reach.
+    who: The developers of the server part of the product
+    ask_for: Send typed text to the database separately from the command, and never show its errors.
+  SQLI-02:
+    name: The database can be questioned through an ordinary field
+    could_happen: >-
+      An attacker can ask the database yes-or-no questions through a normal field, and so read its
+      contents bit by bit, without any error on the screen.
+    who: The developers of the server part of the product
+    ask_for: Send typed text to the database separately from the command.
+  SQLI-03:
+    name: The database obeys commands hidden in a field
+    could_happen: >-
+      A hidden command makes the database wait. Nothing is visible, but an attacker can use the
+      waiting time to read data, or slow the product down.
+    who: The developers of the server part of the product
+    ask_for: Send typed text to the database separately from the command.
+  SQLI-04:
+    name: Other data can be pulled into the results of a search
+    could_happen: >-
+      An attacker can add results of their own choice to a normal list. In the worst case, whole
+      tables with personal data can be read on the screen.
+    who: The developers of the server part of the product
+    ask_for: Send typed text to the database separately from the command.
+  SQLI-05:
+    name: Someone can sign in without a correct password
+    could_happen: >-
+      With a certain text in the sign-in form, the password check can be skipped. An attacker could
+      use another person's account.
+    who: The team that looks after sign-in
+    ask_for: Send names and passwords to the database separately from the command.
+  SQLI-06:
+    name: Sorting and filter options can carry database commands
+    could_happen: >-
+      Settings such as the sort order aren't checked. An attacker can hide a command there and reach
+      data that the page doesn't show.
+    who: The developers of the server part of the product
+    ask_for: Accept only sort and filter options from a fixed list.
+  SQLI-07:
+    name: Saved text can cause harm later
+    could_happen: >-
+      A text that looks harmless is saved, and does damage when another page or report uses it. This
+      is hard to notice, because the two moments are far apart.
+    who: The developers of the server part, including reports and background jobs
+    ask_for: Treat saved text with the same care as text that someone has just typed.
+  JWT-01:
+    name: Anyone can write their own login pass
+    could_happen: >-
+      The product accepts login passes without a signature. An attacker can write a pass for any
+      user, including an administrator, without a password.
+    who: The team that looks after sign-in
+    ask_for: Accept only the signing methods that you use, and refuse a pass without a signature.
+  JWT-02:
+    name: Login passes can be forged with public information
+    could_happen: >-
+      The product can be confused about how a login pass is signed. An attacker can then forge
+      passes with a key that everyone may see.
+    who: The team that looks after sign-in
+    ask_for: Fix the signing method in the settings, and never take it from the pass itself.
+  JWT-03:
+    name: A login pass can be changed and still works
+    could_happen: >-
+      Someone can write another name or role into their own login pass, and the product believes it.
+      They can become any other user.
+    who: The team that looks after sign-in
+    ask_for: Check the signature of every login pass before anything in it is used.
+  JWT-04:
+    name: The secret behind the login passes is easy to guess
+    could_happen: >-
+      Login passes are protected by a simple word. Whoever guesses it can make valid passes for
+      every user.
+    who: The team that looks after sign-in, with whoever runs the servers
+    ask_for: Replace the secret with a long random one, and keep it out of the code.
+  JWT-05:
+    name: A login pass can say which key should be trusted
+    could_happen: >-
+      An attacker can bring their own key, and the product trusts it. They can then make valid
+      passes for every user.
+    who: The team that looks after sign-in
+    ask_for: Use only keys from your own fixed list or address.
+  JWT-06:
+    name: Old login passes never stop working
+    could_happen: >-
+      A stolen login pass can still be used after its end date. So a small mishap, such as a lost
+      phone, stays dangerous for a long time.
+    who: The team that looks after sign-in
+    ask_for: Refuse passes after their end date, and keep that date short.
+  JWT-07:
+    name: Signing out doesn't really sign you out
+    could_happen: >-
+      After signing out, the old login pass still works. On a shared computer, someone else could
+      continue with it.
+    who: The team that looks after sign-in
+    ask_for: Make a pass invalid when its user signs out.
+  JWT-08:
+    name: Login passes of another product are accepted
+    could_happen: >-
+      A pass that was made for another product also opens this one. Someone with an account there
+      could get in here.
+    who: The team that looks after sign-in
+    ask_for: Check who made the pass and which product it's meant for.

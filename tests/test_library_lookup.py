@@ -14,6 +14,7 @@ from provenscan.library.catalogue import (
     read_approvals,
     why_not,
 )
+from provenscan.reports.plain import read_plain
 from provenscan.scoring.rules import read_rules
 
 DATA = Path(__file__).parent.parent / "library_data"
@@ -120,6 +121,12 @@ def test_the_weak_secrets_are_approved_as_a_whole(
         open_catalogue(data).weak_secrets()
 
 
+def test_the_plain_texts_are_approved_as_a_whole(data: Path) -> None:
+    assert why_not(read_plain(), read_approvals(data / "approvals.yaml"))
+    assert run(data, "approve", "PLAIN-TEXTS", "--by", "Sam Security") == 0
+    assert not why_not(read_plain(), read_approvals(data / "approvals.yaml"))
+
+
 def test_any_change_to_a_template_cancels_the_approval(data: Path) -> None:
     run(data, "approve", *ENTRY_IDS, "SQL-TEMPLATES", "--by", "Sam Security")
     path = data / "sql_templates.yaml"
@@ -133,5 +140,5 @@ def test_recorded_approvals_are_current() -> None:
     """Approvals in the repository must match the entries and templates as they are now."""
     recorded = read_approvals(DATA / "approvals.yaml")
     catalogue = open_catalogue(DATA)
-    rules = not why_not(read_rules(), recorded)
-    assert len(catalogue.entries) + 2 - len(catalogue.list_gaps) + rules == len(recorded)
+    lists = sum(not why_not(one, recorded) for one in (read_rules(), read_plain()))
+    assert len(catalogue.entries) + 2 - len(catalogue.list_gaps) + lists == len(recorded)

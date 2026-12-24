@@ -19,6 +19,7 @@ from provenscan.library.catalogue import (
     source_ids,
     why_not,
 )
+from provenscan.reports.plain import PLAIN_ID, read_plain
 from provenscan.scoring.rules import RULES_ID, read_rules
 
 
@@ -70,10 +71,10 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _show(args: argparse.Namespace) -> int:
-    if args.id == RULES_ID:
-        rules = read_rules()
-        reason = why_not(rules, read_approvals(args.data / APPROVALS))
-        print(f"{rules.as_text()}\n\nStatus: {reason or 'approved'}")
+    if args.id in (RULES_ID, PLAIN_ID):
+        texts = read_rules() if args.id == RULES_ID else read_plain()
+        reason = why_not(texts, read_approvals(args.data / APPROVALS))
+        print(f"{texts.as_text()}\n\nStatus: {reason or 'approved'}")
         return 1 if reason else 0
     catalogue = open_catalogue(args.data)
     if args.id in (SET_ID, WEAK_ID):
@@ -94,8 +95,8 @@ def _show(args: argparse.Namespace) -> int:
 def _approve(args: argparse.Namespace) -> int:
     entries, _ = read_entries(args.data / "catalogue", source_ids(args.data))
     path = args.data / APPROVALS
-    lists = [read_templates(args.data / TEMPLATES), read_weak_secrets(), read_rules()]
-    everything = [*entries, *lists]
+    lists = [read_templates(args.data / TEMPLATES), read_weak_secrets()]
+    everything = [*entries, *lists, read_rules(), read_plain()]
     for approval in approve(path, everything, set(args.ids), args.by, datetime.now(UTC)):
         print(f"{approval.id} version {approval.version} is approved by {approval.by}")
     return 0
