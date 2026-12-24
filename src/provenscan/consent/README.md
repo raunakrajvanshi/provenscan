@@ -29,6 +29,9 @@ There are also `show` and `edit`. An edit sends the request back to draft, and e
 | `code_sharing` | Option 2 | A security lead |
 | `client` | A client owns the product or code | Anyone, with `--reference` to the client's written approval |
 
+## How long details are kept
+`keep_details_days` in the request says for how many days evidence is kept after the permission ends or is withdrawn: 30 unless stated otherwise, 365 at most. Then [it's deleted](../reports/README.md), and only the score summary stays.
+
 ## For other modules
 ```python
 decision = ConsentService(Store(path)).check(consent_id)

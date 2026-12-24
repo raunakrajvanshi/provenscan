@@ -68,6 +68,8 @@ The gateway signs in, adds the token, and removes passwords and tokens from ever
 
 **Changing a token:** with `forge`, the gateway sends a changed copy of a session's token, for example without its signature. `keep_token` keeps a new token that the product gives. The result has only a few facts, such as the signing method and how long the token lasts. Changed tokens are sent only with requests that read, and only to approved addresses. Tokens and test keys are kept in memory, and wiped at the first request after a run has ended. [The token checks](../checks/jwt/README.md) use this.
 
+Saved replies are deleted [when their agreed time is over](../reports/README.md). The log stays and notes the deletion, and `verify` accepts only that gap.
+
 ## Check it
 ```bash
 uv run pytest        # includes the bypass suite. Release rule: zero escapes

@@ -56,6 +56,10 @@ A later run that finds the same problem also reopens it, after two replays. A re
 ## Records
 `data/findings.db` is a sealed, append-only history, like the one for permissions. It keeps who decided what, when and why. Evidence has the requests and replies of a proof, the accounts, the versions and the time. Passwords, tokens and personal data are removed, long replies are cut, and at most 24 requests are kept for each replay. The gateway has the rest under the same IDs.
 
+Evidence is deleted [when its agreed time is over](../reports/README.md), and the findings too if no permission of the project allows keeping them. The history is then sealed again without them, and says how much was removed.
+
+`link_code` notes the file and line of a proven problem, for Option 2. Module 13 will use it.
+
 ## When the report can be final
 `findings waiting` lists what is left: findings without a review, proofs that must still be repeated, "not applicable" that nobody has decided about, tests that haven't finished, and claims of the run that were never taken in. The [score](../scoring/README.md) uses the same list, and is a draft until it's empty.
 

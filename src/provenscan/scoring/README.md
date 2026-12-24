@@ -57,11 +57,11 @@ All 23 tests are expected. If the owner allowed only one area, the other tests a
 ## Changing the rules
 The rules are in [rules.yaml](rules.yaml). Raise `version` with every change. The old approval then no longer counts. Without a new version, no score is kept.
 
-Earlier scores are never calculated again. Each one keeps its points, its limit and its rules version in `data/scores.db`, a sealed, append-only history like the one for findings.
+Earlier scores are never calculated again. Each one keeps its points, its limit and its rules version in `data/scores.db`, a sealed, append-only history like the one for findings. When [the agreed time is over](../reports/README.md), only the numbers stay, without what was found.
 
 ## Limits of this version
 - **The rules are a proposal.** The security team hasn't reviewed the weights, deductions and limits. Until then every score is a draft.
-- Scores made with different rules versions can't be compared directly.
+- Scores made with other rules or other tests can't be compared directly. Each one keeps both versions.
 - A kept score doesn't change when a finding does. Run `score make` again, and both stay in the history.
 - The run's own list of finished tests isn't sealed, unlike the findings, the decisions and the scores.
 
