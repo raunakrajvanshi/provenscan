@@ -13,12 +13,13 @@ from provenscan.checks.jwt.run import JwtChecker, Known
 from provenscan.checks.rbac.api import read_api
 from provenscan.checks.rbac.run import Checker
 from provenscan.checks.rbac.table import load_access
-from provenscan.checks.shared import CaseChecker, CheckResult, Hints, Sent
+from provenscan.checks.shared import CaseChecker, CheckResult, Sent
 from provenscan.checks.sqli.run import SqlChecker
 from provenscan.checks.sqli.templates import TemplateSet, body_values, looks_like_command
 from provenscan.core import prompts, tools
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used, used_by_run
 from provenscan.core.planner import CandidateFinding, Ledger
+from provenscan.core.recipe import Hints, ProofRecipe
 from provenscan.core.runner import JobStatus, RunJob
 from provenscan.core.tools import OFFERED, NotSent, Tool, ToolFault
 from provenscan.core.trace import Trace
@@ -82,6 +83,7 @@ class Over:
 class _Reply:
     request: str
     response: SafeResponse
+    body: str = ""
 
 
 def _led_here(result: GatewayResult) -> str:
@@ -321,7 +323,9 @@ class JobSession:
             )
         if not result.response or not result.evidence_id:
             raise ToolFault(f"the product didn't answer: {result.reason}")
-        reply = _Reply(f"{method} {url.removeprefix(job.base_url)} as {who}", result.response)
+        reply = _Reply(
+            f"{method} {url.removeprefix(job.base_url)} as {who}", result.response, body or ""
+        )
         self._replies[result.evidence_id] = reply
         return Sent(
             result.evidence_id, result.response, result.session or "", result.token
@@ -391,7 +395,7 @@ class JobSession:
             raise ToolFault(f"not in this test's list of cases: {', '.join(unknown)[:200]}")
         if asked.quote and asked.quote not in self._run.documents:
             raise ToolFault("the quote must be exact words from the project's documents")
-        hints = Hints(asked.query, asked.body, asked.value, asked.quote)
+        hints = Hints(query=asked.query, body=asked.body, value=asked.value, quote=asked.quote)
         lines: list[str] = []
         for name in dict.fromkeys(asked.cases):
             result = checker.results.get(name)
@@ -403,6 +407,30 @@ class JobSession:
                 break
         return "\n".join(lines)
 
+    async def repeat(self, recipe: ProofRecipe) -> CheckResult | str:
+        """Carry out one known case again, without a model. A text says why there is none."""
+        checker = self._checker
+        if recipe.seen and isinstance(checker, SqlChecker):
+            seen = recipe.seen
+            checker.observe(seen.method, seen.path, seen.query, seen.headers)
+        await checker.sections(self.entry.id)
+        if name := checker.find(recipe):
+            return await checker.carry_out(name, recipe.hints)
+        for result in checker.results.values():
+            if result.verdict == "skipped" and result.what == recipe.case:
+                return result if result.rules_out else f"it can't be tested now: {result.reason}"
+        return "the product's documents no longer have this case"
+
+    @property
+    def stopped_by_rule(self) -> bool:
+        """Did the gateway hold or block a request of this test?"""
+        return self._stopped_by_rule
+
+    def exchange(self, evidence_id: str) -> tuple[str, str, SafeResponse]:
+        """What was asked, the body that was sent, and the reply."""
+        reply = self._replies[evidence_id]
+        return reply.request, reply.body, reply.response
+
     def _keep(self, result: CheckResult) -> None:
         run, ledger = self._run.job.run_id, self._run.ledger
         shown = result.model_copy(update={"reason": str(self._run.trace.clean(result.reason))})
@@ -413,7 +441,7 @@ class JobSession:
                 entry_id=result.entry_id, endpoint=result.endpoint, accounts=result.accounts,
                 claim=shown.reason, evidence_ids=result.evidence_ids,
                 control_evidence_ids=result.control_evidence_ids, proven=result.proven,
-                design_risk=result.design_risk,
+                design_risk=result.design_risk, recipe=result.recipe,
             ))  # fmt: skip
 
     def _finish_checks(self, asked: tools.FinishTest) -> bool:

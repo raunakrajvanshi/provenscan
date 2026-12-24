@@ -50,6 +50,7 @@ from provenscan.checks.sqli.templates import (
     is_sample,
     nulls,
 )
+from provenscan.core.recipe import ProofRecipe, SeenInput
 from provenscan.core.tools import NotSent, ToolFault
 from provenscan.gateway.models import SafeResponse, SignInAttempt
 
@@ -200,6 +201,7 @@ class SqlChecker(Worker):
             reason = str(fault).partition("\nThe reply before")[0]
             found = _Found(case.entry, judged("inconclusive", reason), self._notes)
         observed = isinstance(case.target, InputField) and case.target.observed
+        seen = _as_seen(case.target) if isinstance(case.target, InputField) and observed else None
         result = CheckResult(
             case_id=case.id, entry_id=found.entry, what=str(case),
             endpoint=found.endpoint or case.endpoint,
@@ -211,9 +213,16 @@ class SqlChecker(Worker):
             proven=found.judged.verdict == "flaw" and not (
                 observed and case.target.route not in self.routes
             ),
+            recipe=ProofRecipe(
+                test=case.entry, finds=found.entry, endpoint=case.endpoint, case=str(case),
+                hints=hints, seen=seen,
+            ),
         )  # fmt: skip
         self.results[case.id] = result
         return result
+
+    def find(self, recipe: ProofRecipe) -> str | None:
+        return next((name for name, case in self.cases.items() if str(case) == recipe.case), None)
 
     # Sending
 
@@ -607,6 +616,12 @@ class SqlChecker(Worker):
 
         async with self._undo(f"{account.alias}: its {field.name} may have changed", undo):
             yield save
+
+
+def _as_seen(field: InputField) -> SeenInput:
+    value = {field.name: field.sample}
+    query, headers = (value, {}) if field.location == "query" else ({}, value)
+    return SeenInput(method=field.route.method, path=field.route.path, query=query, headers=headers)
 
 
 def _holds(reply: SafeResponse, mark: str) -> bool:

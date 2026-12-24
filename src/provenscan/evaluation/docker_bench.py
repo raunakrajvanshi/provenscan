@@ -18,8 +18,9 @@ import yaml
 from practice_app.app.flaws import dump_flaws
 from practice_app.builder import variants
 from provenscan.evaluation.apps import EvaluationError, KnownApp
-from provenscan.evaluation.harness import ROOT, outside_scope
+from provenscan.evaluation.harness import outside_scope
 from provenscan.gateway.models import GatewayResult
+from provenscan.versions import ROOT
 
 OWNER, LEAD = "Evaluation owner", "Evaluation security lead"
 _CLIENT = """
@@ -37,7 +38,7 @@ _CONTROL = "import sys; from provenscan.cli import main; sys.exit(main())"
 
 class _Session:
     def __init__(self, bench: "DockerBench", consent: str) -> None:
-        self._bench, self._consent = bench, consent
+        self._bench, self.consent = bench, consent
         self._turn = threading.Lock()
         self._client = subprocess.Popen(
             [*bench.ours, "exec", "-T", "agent", "python", "-u", "-c", _CLIENT],
@@ -47,8 +48,12 @@ class _Session:
 
     def reset(self) -> str:
         self._bench.app("exec", "-T", "app", "python", "-m", "practice_app.app.db")
+        return self.new_run()
+
+    def new_run(self) -> str:
+        """Another gateway run, with the app's data as it is."""
         started = self._bench.control(
-            "gateway", "start-run", self._consent, "--by", OWNER, "--per-second", "10"
+            "gateway", "start-run", self.consent, "--by", OWNER, "--per-second", "10"
         )
         return started.split()[0]
 

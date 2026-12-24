@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from provenscan.core.recipe import ProofRecipe
 from provenscan.core.runner import JobStatus
 from provenscan.library.catalogue import ENTRY_IDS
 
@@ -75,6 +76,8 @@ class CandidateFinding(BaseModel):
     """Only code sets this, after it has repeated the proof itself."""
     design_risk: bool = False
     """The documents describe this behaviour, so a reviewer rates it."""
+    recipe: ProofRecipe | None = None
+    """How code can repeat it. None if only the AI says so."""
 
 
 class Coverage(BaseModel):

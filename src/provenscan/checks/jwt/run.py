@@ -14,6 +14,7 @@ from provenscan.checks.rbac.compare import answered
 from provenscan.checks.rbac.table import Access, Account
 from provenscan.checks.shared import CheckResult, Hints, Leftovers, Notes, Send, Worker
 from provenscan.checks.sqli.judge import changing, judged, shape
+from provenscan.core.recipe import ProofRecipe
 from provenscan.core.tools import NotSent, ToolFault
 from provenscan.gateway.models import Forge, SafeResponse, TokenInfo
 
@@ -151,10 +152,12 @@ class JwtChecker(Worker):
                 case = JwtCase(f"{entry}.{len(self.cases) + 1}", entry, page)
                 self.cases[case.id] = case
         for what, why in skipped.items():
-            name = f"{entry} skipped {what}"
+            name, page = f"{entry} skipped {what}", self._known.pages.get(what)
+            evidence = tuple(page.evidence) if page else ()
             self.results[name] = CheckResult(
                 case_id=name, entry_id=entry, what=what, endpoint=what, accounts=(),
-                verdict="skipped", reason=why,
+                verdict="skipped", reason=why, control_evidence_ids=evidence,
+                rules_out=bool(page and _cannot_have(entry, page)),
             )  # fmt: skip
         return {
             "Cases of this test": [f"{case.id}: {case}" for case in self.cases.values()],
@@ -395,9 +398,20 @@ class JwtChecker(Worker):
             evidence_ids=tuple(dict.fromkeys(found.notes.proof)),
             control_evidence_ids=tuple(dict.fromkeys([*page.evidence, *found.notes.control])),
             proven=verdict == "flaw", design_risk=risk,
+            recipe=ProofRecipe(
+                test=case.entry, finds=found.entry, endpoint=page.route.endpoint,
+                case=page.route.endpoint, hints=hints,
+            ),
         )  # fmt: skip
         self.results[case.id] = result
         return result
+
+    def find(self, recipe: ProofRecipe) -> str | None:
+        """Each page is one case, whatever kind of token it takes by now."""
+        return next(
+            (name for name, case in self.cases.items() if case.page.route.endpoint == recipe.case),
+            None,
+        )
 
     async def _test(self, entry: str, page: Page) -> _Found:
         if entry == "JWT-03":
@@ -636,6 +650,14 @@ class JwtChecker(Worker):
 
 def _short(fault: ToolFault) -> str:
     return str(fault).partition("\nThe reply before")[0]
+
+
+def _cannot_have(entry: str, page: Page) -> bool:
+    """A public key and a shared secret exclude each other, and so do their flaws."""
+    if not page.login.about or not page.checked:
+        return False
+    shared_secret = page.login.about.alg.startswith("HS")
+    return shared_secret if entry == "JWT-02" else entry == "JWT-04" and not shared_secret
 
 
 def _is_plain(route: Route) -> bool:

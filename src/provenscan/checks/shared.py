@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from provenscan.checks.rbac.api import Route
 from provenscan.checks.rbac.compare import answered, data
 from provenscan.checks.rbac.table import Access, Account
+from provenscan.core.recipe import Hints, ProofRecipe
 from provenscan.core.tools import ToolFault
 from provenscan.gateway.models import Forge, SafeResponse, SignInAttempt, TokenInfo
 
@@ -48,17 +49,6 @@ class Leftovers(Protocol):
     def clear(self, text: str) -> None: ...
 
 
-@dataclass(frozen=True)
-class Hints:
-    """Better input from the AI. Code still decides what is sent."""
-
-    query: Mapping[str, str] = field(default_factory=dict[str, str])
-    body: str | None = None
-    value: str | None = None
-    quote: str | None = None
-    """Words of the owner's documents, which code has found there."""
-
-
 class CheckResult(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -75,6 +65,10 @@ class CheckResult(BaseModel):
     """The proof worked repeatedly, the controls held, and nothing in it rests on the AI's word."""
     design_risk: bool = False
     """The documents describe this behaviour, so a reviewer decides how serious it is."""
+    rules_out: bool = False
+    """It was skipped because the page works in a way that can't have this flaw."""
+    recipe: ProofRecipe | None = None
+    """How to repeat this case."""
 
 
 class CaseChecker(Protocol):
@@ -90,6 +84,10 @@ class CaseChecker(Protocol):
         ...
 
     async def carry_out(self, case_id: str, hints: Hints) -> CheckResult: ...
+
+    def find(self, recipe: ProofRecipe) -> str | None:
+        """The ID that this case has now, once the cases are worked out."""
+        ...
 
 
 @dataclass

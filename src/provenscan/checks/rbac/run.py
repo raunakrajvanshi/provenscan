@@ -31,6 +31,7 @@ from provenscan.checks.shared import (
     as_dict,
     new_mark,
 )
+from provenscan.core.recipe import ProofRecipe
 from provenscan.core.tools import NotSent, ToolFault
 
 NOBODY, NOTHING = 987_654_321, "no-such-record"
@@ -111,7 +112,16 @@ class Checker(Worker):
     # Running
 
     async def carry_out(self, case_id: str, hints: Hints) -> CheckResult:
-        return await self.run(self.cases[case_id], query=hints.query, body=hints.body)
+        result = await self.run(self.cases[case_id], query=hints.query, body=hints.body)
+        recipe = ProofRecipe(
+            test=result.entry_id, finds=result.entry_id, endpoint=result.endpoint,
+            case=result.what, hints=hints,
+        )  # fmt: skip
+        self.results[case_id] = result.model_copy(update={"recipe": recipe})
+        return self.results[case_id]
+
+    def find(self, recipe: ProofRecipe) -> str | None:
+        return next((name for name, case in self.cases.items() if str(case) == recipe.case), None)
 
     async def run(
         self, case: AccessCase, *, query: Mapping[str, str] | None = None, body: str | None = None

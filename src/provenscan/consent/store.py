@@ -49,8 +49,8 @@ class Entry:
 class History:
     """One locked look at the history. It's checked from the start before anything is trusted."""
 
-    def __init__(self, db: sqlite3.Connection, key: bytes) -> None:
-        self._db, self._key = db, key
+    def __init__(self, db: sqlite3.Connection, key: bytes, about: str = "consent") -> None:
+        self._db, self._key, self._about = db, key, about
         self._entries, self._last_seal = self._verified()
 
     def _seal(self, *parts: object) -> str:
@@ -62,12 +62,14 @@ class History:
         for *fields, body, stored in self._db.execute("SELECT * FROM history ORDER BY seq"):
             seal = self._seal("entry", *fields, body, seal)
             if fields[0] != len(entries) + 1 or not hmac.compare_digest(seal, stored):
-                raise TamperedError(f"consent history was altered at entry {len(entries) + 1}")
+                raise TamperedError(
+                    f"{self._about} history was altered at entry {len(entries) + 1}"
+                )
             entries.append(Entry(*fields, body=json.loads(body)))
         head = self._db.execute("SELECT seq, seal FROM head").fetchone()
         expected = (len(entries), self._seal("head", len(entries), seal)) if entries else None
         if head != expected:
-            raise TamperedError("consent history is missing entries")
+            raise TamperedError(f"{self._about} history is missing entries")
         return entries, seal
 
     def entries(self, record_id: str) -> list[Entry]:
@@ -75,6 +77,13 @@ class History:
 
     def latest(self, record_id: str) -> Entry | None:
         return next((e for e in reversed(self._entries) if e.record_id == record_id), None)
+
+    def newest(self) -> dict[str, Entry]:
+        """The current state of every record, oldest record first."""
+        found: dict[str, Entry] = {}
+        for entry in self._entries:
+            found[entry.record_id] = entry
+        return found
 
     def append(
         self, record_id: str, at: datetime, by: str, action: str, reason: str, body: dict[str, Any]
@@ -93,8 +102,10 @@ class History:
 
 
 class Store:
-    def __init__(self, path: Path, key_path: Path | None = None) -> None:
-        self._path = path
+    """One file of sealed history. `about` says in messages what it holds."""
+
+    def __init__(self, path: Path, key_path: Path | None = None, about: str = "consent") -> None:
+        self._path, self._about = path, about
         try:
             self._key = load_key(key_path or path.with_suffix(".key"))
         except SealError as error:
@@ -107,7 +118,7 @@ class Store:
             db.executescript(_SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             try:
-                yield History(db, self._key)
+                yield History(db, self._key, self._about)
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
