@@ -21,7 +21,7 @@ def search() -> Path:
 
 
 def data() -> Path:
-    """Plans and traces."""
+    """Plans, traces and findings."""
     return _path("PROVENSCAN_RUNS", "data")
 
 

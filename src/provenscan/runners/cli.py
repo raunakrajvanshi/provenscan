@@ -4,6 +4,7 @@ import argparse
 from typing import Any
 
 from provenscan.core.planner import Job, Ledger, RunError
+from provenscan.findings.cli import desk
 from provenscan.runners import ready
 
 
@@ -65,8 +66,13 @@ def run(args: argparse.Namespace) -> int:
         case _:
             print(
                 _line(
-                    _ledger().review(
-                        args.run, args.test, accept=args.accept, by=args.by, reason=args.reason
+                    desk().decide_test(
+                        _ledger(),
+                        args.run,
+                        args.test,
+                        accept=args.accept,
+                        by=args.by,
+                        reason=args.reason,
                     )
                 )
             )
