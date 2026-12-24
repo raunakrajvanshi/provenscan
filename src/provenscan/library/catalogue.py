@@ -5,7 +5,7 @@ import json
 from collections.abc import Collection, Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 import yaml
 from pydantic import (
@@ -23,6 +23,7 @@ from provenscan.checks.sqli.templates import SET_ID, TemplateSet, read_templates
 from provenscan.gateway.tokens import WEAK_ID, WeakSecrets, read_weak_secrets
 
 TEMPLATES = "sql_templates.yaml"
+APPROVALS = "approvals.yaml"
 ENTRY_IDS = (
     *(f"RBAC-{n:02}" for n in range(1, 9)),
     *(f"SQLI-{n:02}" for n in range(1, 8)),
@@ -121,6 +122,25 @@ def read_entries(folder: Path, sources: Collection[str]) -> tuple[list[Catalogue
     return entries, gaps
 
 
+class Approvable(Protocol):
+    """Anything that a person approves in one exact version."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def version(self) -> int: ...
+    @property
+    def digest(self) -> str: ...
+
+
+def why_not(one: Approvable | None, approvals: Collection[EntryApproval]) -> str:
+    """Why this can't be used as it is now. Empty means that it's approved."""
+    known = [approval for approval in approvals if one and approval.id == one.id]
+    if one and any((a.version, a.digest) == (one.version, one.digest) for a in known):
+        return ""
+    return "changed since it was approved" if known else "not approved by a security reviewer"
+
+
 class Catalogue:
     """Only complete, approved entries, and a gap for every test that doesn't have one."""
 
@@ -132,6 +152,7 @@ class Catalogue:
         templates: TemplateSet | None = None,
         weak_secrets: WeakSecrets | None = None,
     ) -> None:
+        approvals = list(approvals)
         approved = {(a.id, a.version, a.digest) for a in approvals}
         seen_before = {approval[0] for approval in approved}
         self._entries: dict[str, CatalogueEntry] = {}
@@ -147,10 +168,8 @@ class Catalogue:
         self.list_gaps: dict[str, str] = {}
         """Lists that tests need, but that can't be used, and why."""
         for name, one in {SET_ID: templates, WEAK_ID: weak_secrets}.items():
-            if not one or (one.id, one.version, one.digest) not in approved:
-                self.list_gaps[name] = "not approved by a security reviewer"
-                if one and name in seen_before:
-                    self.list_gaps[name] = "changed since it was approved"
+            if reason := why_not(one, approvals):
+                self.list_gaps[name] = reason
         self._templates, self._weak_secrets = templates, weak_secrets
         self.gaps = [Gap(id=i, reason=reason) for i, reason in sorted((missing | reasons).items())]
 
@@ -185,7 +204,7 @@ def read_approvals(path: Path) -> list[EntryApproval]:
 
 def approve(
     path: Path,
-    entries: Iterable[CatalogueEntry | TemplateSet | WeakSecrets],
+    entries: Iterable[Approvable],
     ids: Collection[str],
     by: str,
     at: datetime,
@@ -211,6 +230,6 @@ def source_ids(data: Path) -> set[str]:
 def open_catalogue(data: Path) -> Catalogue:
     """Read the entries and their approvals from the library's folder."""
     entries, gaps = read_entries(data / "catalogue", source_ids(data))
-    approvals = read_approvals(data / "approvals.yaml")
+    approvals = read_approvals(data / APPROVALS)
     templates = read_templates(data / TEMPLATES)
     return Catalogue(entries, approvals, gaps, templates, read_weak_secrets())

@@ -9,13 +9,17 @@ from typing import Any
 from provenscan.checks.sqli.templates import SET_ID, read_templates
 from provenscan.gateway.tokens import WEAK_ID, read_weak_secrets
 from provenscan.library.catalogue import (
+    APPROVALS,
     ENTRY_IDS,
     TEMPLATES,
     approve,
     open_catalogue,
+    read_approvals,
     read_entries,
     source_ids,
+    why_not,
 )
+from provenscan.scoring.rules import RULES_ID, read_rules
 
 
 def add(modules: Any) -> None:  # noqa: ANN401
@@ -66,6 +70,11 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _show(args: argparse.Namespace) -> int:
+    if args.id == RULES_ID:
+        rules = read_rules()
+        reason = why_not(rules, read_approvals(args.data / APPROVALS))
+        print(f"{rules.as_text()}\n\nStatus: {reason or 'approved'}")
+        return 1 if reason else 0
     catalogue = open_catalogue(args.data)
     if args.id in (SET_ID, WEAK_ID):
         made = read_templates(args.data / TEMPLATES) if args.id == SET_ID else read_weak_secrets()
@@ -84,8 +93,9 @@ def _show(args: argparse.Namespace) -> int:
 
 def _approve(args: argparse.Namespace) -> int:
     entries, _ = read_entries(args.data / "catalogue", source_ids(args.data))
-    path = args.data / "approvals.yaml"
-    everything = [*entries, read_templates(args.data / TEMPLATES), read_weak_secrets()]
+    path = args.data / APPROVALS
+    lists = [read_templates(args.data / TEMPLATES), read_weak_secrets(), read_rules()]
+    everything = [*entries, *lists]
     for approval in approve(path, everything, set(args.ids), args.by, datetime.now(UTC)):
         print(f"{approval.id} version {approval.version} is approved by {approval.by}")
     return 0

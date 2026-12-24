@@ -1,0 +1,26 @@
+# How the score is calculated. Read it with `provenscan library show SCORE-RULES`.
+# Raise the version with every change. A security reviewer must then approve the rules again.
+id: SCORE-RULES
+version: 1
+
+# What each area starts with.
+areas:
+  rbac: {name: Access control, points: 40}
+  sqli: {name: SQL injection, points: 30}
+  jwt: {name: Login tokens (JWT), points: 30}
+
+# What one open problem takes from its area. An area never goes below 0.
+deductions: {critical: 25, high: 12, medium: 6, low: 2}
+
+# The most that the total can be while such a problem is open.
+limits: {critical: 39, high: 69}
+
+# Each label counts from this total up to the next one.
+labels:
+  - {least: 0, text: Stop and fix}
+  - {least: 40, text: Fix soon}
+  - {least: 70, text: Good}
+  - {least: 90, text: Strong}
+
+# Below this share of completed tests, in percent, there is no score.
+least_coverage: 80

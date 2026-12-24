@@ -7,7 +7,14 @@ import pytest
 
 import provenscan.library.catalogue as library_catalogue
 from provenscan.cli import main
-from provenscan.library.catalogue import ENTRY_IDS, MissingEntry, open_catalogue, read_approvals
+from provenscan.library.catalogue import (
+    ENTRY_IDS,
+    MissingEntry,
+    open_catalogue,
+    read_approvals,
+    why_not,
+)
+from provenscan.scoring.rules import read_rules
 
 DATA = Path(__file__).parent.parent / "library_data"
 
@@ -126,4 +133,5 @@ def test_recorded_approvals_are_current() -> None:
     """Approvals in the repository must match the entries and templates as they are now."""
     recorded = read_approvals(DATA / "approvals.yaml")
     catalogue = open_catalogue(DATA)
-    assert len(catalogue.entries) + 2 - len(catalogue.list_gaps) == len(recorded)
+    rules = not why_not(read_rules(), recorded)
+    assert len(catalogue.entries) + 2 - len(catalogue.list_gaps) + rules == len(recorded)
