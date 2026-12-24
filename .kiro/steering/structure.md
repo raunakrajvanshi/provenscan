@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `src/provenscan/findings/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `src/provenscan/findings/`, `src/provenscan/scoring/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -9,7 +9,7 @@ provenscan/
   practice_app/           01
   src/provenscan/
     cli.py                the `provenscan` command
-    sealed.py             seals that show altered records, used by 02, 03 and 10
+    sealed.py             seals that show altered records, used by 02, 03, 10 and 11
     versions.py           which version of ProvenScan this is, used by 05 and 10
     consent/              02
     gateway/              03  also changes login tokens for 09
@@ -20,7 +20,7 @@ provenscan/
     checks/{rbac,sqli,jwt}/   07, 08, 09
     checks/shared.py      what they have in common
     findings/             10  repeats proofs, keeps findings, and checks fixes
-    scoring/              11
+    scoring/              11  the published rules, the calculation, and every score so far
     reports/              12
     code_inspection/      13
     learning/             14
@@ -30,10 +30,10 @@ provenscan/
     sample_project/       invented documents for measuring search
     questions.yaml        labelled questions
     sql_templates.yaml    the only database text that may be sent
-    approvals.yaml        written when a reviewer approves a test, the templates or the weak secrets
+    approvals.yaml        written when a reviewer approves a test, the templates, the weak secrets or the score rules
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
-  data/                   consent records, findings, the search database, plans, traces and all keys, never in git
+  data/                   consent records, findings, scores, the search database, plans, traces and all keys, never in git
   evaluation_store/       answers, results and the sealed holdout set, never in git
   tests/
 ```
