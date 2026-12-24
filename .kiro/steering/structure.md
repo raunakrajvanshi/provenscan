@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `src/provenscan/findings/`, `src/provenscan/scoring/`, `src/provenscan/reports/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `src/provenscan/findings/`, `src/provenscan/scoring/`, `src/provenscan/reports/`, `src/provenscan/code_inspection/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -22,7 +22,7 @@ provenscan/
     findings/             10  repeats proofs, keeps findings, and checks fixes
     scoring/              11  the published rules, the calculation, and every score so far
     reports/              12  the site, its plain texts, who may see what, and deleting details
-    code_inspection/      13
+    code_inspection/      13  copies the approved code, hides secrets, and looks for causes
     learning/             14
   library_data/           04
     catalogue/            one file per test

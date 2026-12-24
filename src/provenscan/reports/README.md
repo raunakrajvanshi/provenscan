@@ -33,7 +33,7 @@ The site needs a score to show. `provenscan score make RUN` [calculates one](../
 | Page | Has |
 |---|---|
 | Report | Score, label, main reason, how many tests were completed, option, what to fix first, then each problem: what could happen, how serious it is, who should fix it, what to ask for |
-| Technical details | Endpoints, requests and replies without secrets, control results, steps, fix, sources, how every test ended. With Option 2 also file and line, once the code inspection (module 13) exists |
+| Technical details | Endpoints, requests and replies without secrets, control results, steps, fix, sources, how every test ended. With Option 2 also file and line, what was read of the code, secrets to replace (never their values), and places that no test confirmed |
 | Projects | Latest score, change, tests completed, option and permission, by name. There is no ranking |
 
 - **Every number is the stored one.** If findings have changed since, the page says so, and the number stays.
@@ -46,7 +46,7 @@ The [permission](../consent/README.md) says how long details are kept after it e
 
 | Deleted | Kept |
 |---|---|
-| Evidence, claims, plans, traces and saved replies of the runs | The score without what was found |
+| Evidence, claims, plans, traces, saved replies and records of the code inspection | The score without what was found |
 | Findings and their history, once no permission of the project allows keeping them | The permission |
 | | The gateway's log of what was sent, which is our proof of what we did |
 

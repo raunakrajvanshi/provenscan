@@ -23,6 +23,8 @@ Before anything starts, `run` and `gate` show the expected number of tokens and 
 
 The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. Code proves its [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token](../checks/jwt/README.md) findings. Unproven findings don't count here. It hasn't taken the exam with the real model yet.
 
+[deploy/checks/options.py](../../../deploy/checks/options.py) gives the same exam with and without the code, and [compares them](../../../reports/code-inspection.md).
+
 Three pretend testers check the exam itself. `gate` refuses them, because they are handed the answers:
 
 | Tester | What it does | What the gate says |

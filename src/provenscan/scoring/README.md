@@ -43,7 +43,7 @@ Only the run is named. The project and the option come from the permission behin
 | Confirmed | Yes |
 | Proven, but not reviewed | Yes, and the score is a draft |
 | Unproven, rejected, fixed | No |
-| Seen only in the code | No. It's listed separately. None exist before module 13 |
+| Seen only in the code | No. It's listed separately, and needs a review |
 
 ## Draft, final or no score
 | Result | When |

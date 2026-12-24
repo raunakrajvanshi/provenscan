@@ -11,7 +11,7 @@ Versions below were the latest on PyPI on 2026-12-23. Pin exact versions in the 
 | Data | PostgreSQL for the practice app, SQLite for our own records in the first version | |
 | Local embeddings | sentence-transformers | 6.3.0 |
 | False-alarm model | scikit-learn | 1.10.0 |
-| Code scanning | Semgrep, Gitleaks | 1.190.0, choose at build time |
+| Code scanning | Semgrep, Gitleaks | 1.190.0, 8.30.1 |
 | Isolation | Docker with separate networks | |
 
 ## AI model

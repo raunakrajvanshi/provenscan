@@ -50,7 +50,7 @@ The gateway fills in the username and the password of a sign-in attempt, so noth
 
 ## Limits of this version
 - **Only PostgreSQL is tested.** SQLI-03 works only there. The other tests use ordinary SQL, but nobody has tried them on another database.
-- Most fields of requests that change data are skipped, so a flaw there is missed. Code inspection (module 13) can cover them.
+- Most fields of requests that change data are skipped, so a flaw there is missed. With Option 2, [code inspection](../../code_inspection/README.md) looks at them, but can't prove anything.
 - Rows with more than 8 columns, and results that show only numbers, are not found by SQLI-04.
 - SQLI-03 needs steady reply times. Otherwise the result is "inconclusive", not a guess.
 - If a sign-in form isn't a name and a password in JSON, SQLI-05 doesn't try it.

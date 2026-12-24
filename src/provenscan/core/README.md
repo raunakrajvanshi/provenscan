@@ -57,7 +57,7 @@ These are first guesses. Change them in [limits.py](limits.py) once there are re
 Start it again with the same run ID. Finished jobs are kept, and the interrupted one starts again. Consent is asked for first, and without a clear yes nothing continues. The gateway ends a run after 60 minutes, so this helps only within that time.
 
 ## What the AI can't do
-- Use a shell, files or the internet. It has ten tools, and a test fails if there's another one.
+- Use a shell, files or the internet. It has ten tools, and with Option 2 four more that read a copy of the code. A test fails if there's another one.
 - Name a host. It gives a path, and code writes the address.
 - See a password or a login token, or send a token of its own in a JWT test.
 - Write a database test. Code fills in approved templates, and the AI may only suggest a plain word.
