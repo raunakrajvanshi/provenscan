@@ -9,9 +9,17 @@ from tempfile import mkdtemp
 import pytest
 
 from provenscan.cli import main
+from provenscan.consent.service import ConsentService
+from provenscan.consent.store import Store
+from provenscan.core.runner import AgentRunner, Lessons
 from provenscan.evaluation import commands
+from provenscan.evaluation.apps import load, open_seeds
 from provenscan.evaluation.holdout import Decision, Holdout
+from provenscan.learning.cli import classroom
+from tests.consent_samples import LEAD
 from tests.evaluation_world import LocalBench
+from tests.learning_world import Classroom
+from tests.test_learning_release import Student
 
 Command = Callable[..., tuple[int, str]]
 
@@ -89,3 +97,43 @@ def test_the_other_commands_work_without_the_practice_app() -> None:
     )
     done = subprocess.run([sys.executable, "-c", text], capture_output=True, text=True)
     assert done.returncode == 0 and "start-run" in done.stdout, done.stderr
+
+
+def test_a_bundle_needs_a_lead_and_must_exist(
+    command: Command, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PROVENSCAN_RUNS", str(tmp_path / "data"))
+    monkeypatch.setenv("PROVENSCAN_CONSENT_DB", str(tmp_path / "consent.db"))
+    words = ("release", "--runner", "fake-perfect", "--bundle", "1", "--yes", "--by", LEAD)
+    code, text = command(*words)
+    assert code == 1 and "only a security lead" in text
+    ConsentService(Store(tmp_path / "consent.db")).set_policy("Setup", "first", add_lead=LEAD)
+    code, text = command(*words)
+    assert code == 1 and "there is no bundle v1" in text
+
+
+def test_a_released_bundle_is_shown_and_written_down(
+    command: Command, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also when it wasn't released, because the tester doesn't use its lesson."""
+    monkeypatch.setenv("PROVENSCAN_RUNS", str(tmp_path))
+    monkeypatch.setenv("PROVENSCAN_CONSENT_DB", str(tmp_path / "consent.db"))
+    room = Classroom(tmp_path)
+    room.approved()
+    classroom().build(LEAD)
+    command("create-holdout", "--by", LEAD)
+    apps = load("validation", open_seeds("validation"))
+    seen = list[str]()
+
+    def tester(lessons: Lessons | None) -> AgentRunner:
+        assert lessons
+        seen.append(lessons.name)
+        return Student(apps, lessons)
+
+    monkeypatch.setitem(commands.TESTERS, "student", tester)
+    report = tmp_path / "learning.md"
+    code, text = command("release", "--runner", "student", "--bundle", "1", "--yes", "--by", LEAD,
+                         "--report", str(report))  # fmt: skip
+    assert code == 1 and "It isn't live" in text and report.read_text() in text
+    assert seen[0] == "none" and seen[1].startswith("v1 ")
+    assert classroom().bundles() == [(1, "not released")]

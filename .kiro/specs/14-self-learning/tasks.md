@@ -22,12 +22,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 3.3 Add the not-enough-data path
     - _Requirements: 2.3_
 
-- [ ] 4. Control releases
-  - [ ] 4.1 Package bundles and block protected files
+- [x] 4. Control releases
+  - [x] 4.1 Package bundles and block protected files
     - _Requirements: 3.1, 4.1_
-  - [ ] 4.2 Add the gate, holdout protection and rollback
+  - [x] 4.2 Add the gate, holdout protection and rollback
     - _Requirements: 3.2, 3.3, 3.4_
-  - [ ] 4.3 Show that a deliberately bad bundle is rejected
+  - [x] 4.3 Show that a deliberately bad bundle is rejected
     - _Requirements: 3.2_
 
 - [ ] 5. Show the result

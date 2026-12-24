@@ -12,6 +12,7 @@ from provenscan.code_inspection.service import CodeInspector
 from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
 from provenscan.findings.models import Finding
+from provenscan.learning.service import Learning
 from provenscan.library.catalogue import ENTRY_IDS
 from provenscan.reports.cleanup import Agreed, Cleanup
 from provenscan.reports.data import ReportData, Reports, project_id, read_sources
@@ -73,9 +74,16 @@ class ReportWorld:
         )  # fmt: skip
 
     @property
+    def learning(self) -> Learning:
+        return Learning(Store(self.folder / "learning.db", about="learning"), self.findings,
+                        self.consent, clock=lambda: self.live.now)  # fmt: skip
+
+    @property
     def cleanup(self) -> Cleanup:
-        return Cleanup(self.agreed, self.live.records, self.findings, self.office(), self.ledger,
-                       self.folder / "traces", self.code, lambda: self.live.now)  # fmt: skip
+        return Cleanup(
+            self.agreed, self.live.records, self.findings, self.office(), self.ledger,
+            self.folder / "traces", self.code, self.learning, lambda: self.live.now,
+        )  # fmt: skip
 
     def check(self, *, without: Collection[str] = (), confirm: bool = True) -> list[Finding]:
         """One whole check: find, repeat, review and score. The other tests are just completed."""

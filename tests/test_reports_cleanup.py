@@ -219,3 +219,10 @@ def test_records_and_forgotten_copies_of_the_code_are_deleted(
     over(world)
     assert "records of code inspections: 1" in world.cleanup.run()
     assert world.code.record(run) is None
+
+
+def test_what_was_learned_from_a_project_goes_with_it(world: ReportWorld) -> None:
+    assert world.learning.collect(PROJECT) == 1
+    over(world)
+    assert "decisions and lessons for learning: 1" in world.cleanup.run()
+    assert world.learning.feedback() == []

@@ -14,6 +14,7 @@ from provenscan.consent.store import Store
 from provenscan.core.planner import Ledger
 from provenscan.findings.cli import desk
 from provenscan.gateway.records import Records
+from provenscan.learning.cli import classroom
 from provenscan.library.catalogue import APPROVALS, open_catalogue, read_approvals, why_not
 from provenscan.reports.cleanup import Agreed, Cleanup
 from provenscan.reports.people import People, ReportError
@@ -72,7 +73,9 @@ def rooms() -> Rooms:
         return Ledger(data / "runs.db")
 
     agreed = Agreed(consent, gateway)
-    cleanup = Cleanup(agreed, gateway, desk(), office(), ledger, data / "traces", inspector())
+    cleanup = Cleanup(
+        agreed, gateway, desk(), office(), ledger, data / "traces", inspector(), classroom()
+    )
     people = People(Store(data / "reports.db", about="reports"), consent)
     return Rooms(people, consent, agreed, cleanup, ledger)
 

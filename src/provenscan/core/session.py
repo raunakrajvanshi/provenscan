@@ -20,7 +20,7 @@ from provenscan.core import prompts, tools
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used, used_by_run
 from provenscan.core.planner import CandidateFinding, Ledger
 from provenscan.core.recipe import Hints, ProofRecipe, shape
-from provenscan.core.runner import CodeReader, CodeRefused, JobStatus, RunJob
+from provenscan.core.runner import CodeReader, CodeRefused, JobStatus, Lessons, RunJob
 from provenscan.core.tools import CODE_TOOLS, OFFERED, NotSent, Tool, ToolFault
 from provenscan.core.trace import Trace
 from provenscan.gateway.models import Forge, GatewayResult, SafeResponse, SignInAttempt
@@ -67,6 +67,7 @@ class Run:
     clock: Callable[[], float] = time
     known: Known = field(default_factory=Known)
     """What the token tests found out about the pages, so that each one doesn't ask again."""
+    lessons: Lessons | None = None
     documents: str = ""
     briefing: str = ""
 
@@ -118,7 +119,10 @@ class JobSession:
         self._run, self.entry = run, entry
         code = run.job.code
         self.instructions = run.briefing
-        self.task = prompts.task(entry, code.leads(entry.id) if code else None)
+        self.task = prompts.task(
+            entry, code.leads(entry.id) if code else None,
+            run.lessons.about(entry.id, run.job.app) if run.lessons else (),
+        )  # fmt: skip
         self.over: Over | None = None
         self._used, self._turn = Used(), asyncio.Lock()
         self._replies: dict[str, _Reply] = {}

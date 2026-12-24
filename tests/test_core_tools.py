@@ -257,3 +257,30 @@ def test_the_library_gives_only_approved_tests(world: AgentWorld) -> None:
                    ("search_library", {"query": "session after sign out"}), get())  # fmt: skip
     assert "Safe steps" in told[0] and "not approved" in told[1]
     assert "Nothing relevant" in told[2]
+
+
+# Lessons
+
+
+class Advice:
+    name = "v7 abc"
+
+    def about(self, entry_id: str, project: str) -> tuple[str, ...]:
+        return (f"Look twice at {entry_id} in {project}",) if entry_id == "JWT-03" else ()
+
+
+def test_the_ai_gets_the_lessons_of_its_own_test(tmp_path: Path) -> None:
+    world = AgentWorld(tmp_path, "JWT-03", "RBAC-01")
+    world.go(says(finish()), job=world.job("JWT-03", "RBAC-01"), lessons=Advice())
+    tasks = [str(messages[1].content) for messages in world.model.seen]
+    assert "Look twice at JWT-03 in clinic" in tasks[0] and prompts.LESSONS in tasks[0]
+    assert prompts.LESSONS not in "".join(tasks[1:]) and "JWT-03 in clinic" not in tasks[-1]
+    assert "Look twice" not in str(world.model.seen[0][0].content)
+
+
+def test_the_bundle_is_saved_with_the_run(tmp_path: Path) -> None:
+    world = AgentWorld(tmp_path)
+    assert world.runner().info.bundle == "none"
+    assert world.runner(lessons=Advice()).info.bundle == "v7 abc"
+    world.go(says(finish()), lessons=Advice())
+    assert "v7 abc" in (tmp_path / f"data/traces/{world.live.run}.jsonl").read_text()

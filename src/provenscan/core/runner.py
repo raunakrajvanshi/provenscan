@@ -74,6 +74,19 @@ class CodeReader(Protocol):
         ...
 
 
+class Lessons(Protocol):
+    """Approved advice from earlier reviews. It stays the same for a whole run."""
+
+    @property
+    def name(self) -> str:
+        """Which bundle it is."""
+        ...
+
+    def about(self, entry_id: str, project: str) -> tuple[str, ...]:
+        """The advice for one test. A project never gets the private advice of another."""
+        ...
+
+
 class RunResult(_Strict):
     findings: tuple[Finding, ...] = ()
     jobs: tuple[JobOutcome, ...] = ()

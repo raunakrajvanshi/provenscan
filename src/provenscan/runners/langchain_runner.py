@@ -21,7 +21,7 @@ from provenscan.core import prompts
 from provenscan.core.engine import work_through
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits
 from provenscan.core.planner import Ledger
-from provenscan.core.runner import RunJob, RunnerInfo, RunResult
+from provenscan.core.runner import Lessons, RunJob, RunnerInfo, RunResult
 from provenscan.core.session import JobSession, Library, Run
 from provenscan.core.tools import CODE_TOOLS, OFFERED, Tool
 from provenscan.core.trace import Trace
@@ -117,6 +117,7 @@ class LangChainRunner:
     data: Path | None = None
     per_job: Limits = PER_JOB
     per_run: Limits = PER_RUN
+    lessons: Lessons | None = None
 
     @property
     def info(self) -> RunnerInfo:
@@ -127,6 +128,7 @@ class LangChainRunner:
         return RunnerInfo(
             name="langchain", model=self.model_name, tokens_per_app=TOKENS_PER_APP,
             prompt=prompts.version(json.dumps(described, sort_keys=True)),
+            bundle=self.lessons.name if self.lessons else "none",
         )  # fmt: skip
 
     async def run(self, job: RunJob) -> RunResult:
@@ -135,7 +137,7 @@ class LangChainRunner:
         run = Run(
             job, Ledger(data / "runs.db" if data else None), self.library,
             Trace(data / "traces" if data else None, job.run_id, secrets),
-            self.per_job, self.per_run,
+            self.per_job, self.per_run, lessons=self.lessons,
         )  # fmt: skip
         return await work_through(run, self.info, lambda session: drive(session, self.model))
 
@@ -151,7 +153,10 @@ def claude(**more: Any) -> BaseChatModel:  # noqa: ANN401
     return ChatAnthropic(**(settings | more))
 
 
-def open_runner(library: Path, search: Path, data: Path) -> LangChainRunner:
+def open_runner(
+    library: Path, search: Path, data: Path, lessons: Lessons | None = None
+) -> LangChainRunner:
     from provenscan.library.search import open_library
 
-    return LangChainRunner(claude(), f"{MODEL}, {EFFORT}", open_library(library, search), data)
+    found = open_library(library, search)
+    return LangChainRunner(claude(), f"{MODEL}, {EFFORT}", found, data, lessons=lessons)

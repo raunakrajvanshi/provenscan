@@ -5,32 +5,39 @@ import asyncio
 import sys
 from collections.abc import Callable, Sequence
 
-from provenscan.core.runner import AgentRunner
+from provenscan.core.runner import AgentRunner, Lessons
 from provenscan.evaluation.apps import EvaluationError, KnownApp, load, open_seeds
 from provenscan.evaluation.docker_bench import DockerBench
 from provenscan.evaluation.fakes import FAKES
 from provenscan.evaluation.gate import GateDecision, decide, gate
 from provenscan.evaluation.harness import Bench, Plan, evaluate, expected_tokens, save, saved
 from provenscan.evaluation.holdout import MOST_USES, Holdout
+from provenscan.evaluation.release import everywhere, release
 from provenscan.evaluation.report import describe, totals
+from provenscan.learning.cli import classroom
+from provenscan.learning.lessons import LearningError
+from provenscan.learning.service import lessons_for_a_run
 from provenscan.runners import ready
 
 
-def _langchain() -> AgentRunner:
+def _langchain(lessons: Lessons | None = None) -> AgentRunner:
     if missing := ready.missing():
         raise EvaluationError(f"the tester isn't ready: {'; '.join(missing)}")
     from provenscan.runners.langchain_runner import open_runner
 
-    return open_runner(ready.library(), ready.search(), ready.data())
+    return open_runner(ready.library(), ready.search(), ready.data(), lessons)
 
 
-TESTERS: dict[str, Callable[[], AgentRunner]] = {"langchain": _langchain}
+TESTERS: dict[str, Callable[[Lessons | None], AgentRunner]] = {"langchain": _langchain}
 """The real testers, which never get the answers."""
 
 
-def _tester(name: str, apps: Sequence[KnownApp] = ()) -> AgentRunner:
+def _tester(
+    name: str, apps: Sequence[KnownApp] = (), lessons: Lessons | None = None
+) -> AgentRunner:  # fmt: skip
+    """A real tester works with the lessons that are live, as it does for a project."""
     if name in TESTERS:
-        return TESTERS[name]()
+        return TESTERS[name](lessons or everywhere(lessons_for_a_run(classroom)))
     if name in FAKES:
         return FAKES[name]({app.code: app.key for app in apps})
     known = ", ".join([*TESTERS, *FAKES])
@@ -88,6 +95,26 @@ def _run(args: argparse.Namespace, bench: Bench) -> None:
           f"{_verdict(gate(done.metrics, None))}\n\nsaved in {path}")  # fmt: skip
 
 
+def _release(args: argparse.Namespace, bench: Bench, holdout: Holdout) -> int:
+    """Try a learning bundle on unseen apps, and release it only if it's better."""
+    learning, seeds = classroom(), open_seeds("validation")
+
+    def make(lessons: Lessons) -> AgentRunner:
+        return _tester(args.runner, load("validation", seeds), lessons)
+
+    done = asyncio.run(
+        release(
+            learning, args.bundle, holdout, make, bench, by=args.by, repeats=args.repeats,
+            minutes=args.minutes, confirm=_asks(agreed=args.yes),
+        )
+    )  # fmt: skip
+    text = done.describe()
+    if args.report:
+        args.report.write_text(text)
+    print(f"\n{text}")
+    return 1 if done.reasons else 0
+
+
 def _gate(args: argparse.Namespace, bench: Bench, holdout: Holdout) -> int:
     decision, metrics = asyncio.run(
         decide(
@@ -111,9 +138,11 @@ def run(args: argparse.Namespace, bench: Callable[[], Bench] = DockerBench) -> i
                 print("the holdout set is ready. Keep its key where no tester can read it")
             case "run":
                 _run(args, bench())
+            case "release":
+                return _release(args, bench(), holdout)
             case _:
                 return _gate(args, bench(), holdout)
-    except EvaluationError as error:
+    except (EvaluationError, LearningError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
