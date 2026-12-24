@@ -1,4 +1,4 @@
-"""The only tools that the AI has. No shell, no files and no open internet.
+"""The only tools that the AI has. No shell, no open internet, and no files of this computer.
 
 Every framework offers exactly these, by name, with the same checks behind them.
 """
@@ -118,6 +118,31 @@ class FinishTest(_Arguments):
     )
 
 
+class CodeList(_Arguments):
+    path: str = Field(default="", max_length=500, description="A folder. Empty means everything")
+
+
+class CodeSearch(_Arguments):
+    text: str = Field(min_length=2, max_length=200, description="Plain text, not a pattern")
+    path: str = Field(default="", max_length=500, description="A folder or file to look in")
+
+
+class CodeRead(_Arguments):
+    path: str = Field(max_length=500, description="A file, as in the list")
+    start: int = Field(default=1, ge=1, description="First line")
+    end: int | None = Field(default=None, ge=1, description="Last line")
+
+
+class ReportLead(_Arguments):
+    path: str = Field(max_length=500, description="The file, as in the list")
+    line: int = Field(ge=1)
+    reason: Reason = Field(description="What looks wrong there. Never copy a secret")
+    endpoint: str = Field(
+        default="", pattern=r"^([A-Z]+ /\S*)?$", max_length=500,
+        description="The page that uses this code, such as GET /notes/{id}, if you know it",
+    )  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -163,6 +188,18 @@ OFFERED: dict[str, tuple[type[BaseModel], str]] = {
         "Report one problem with its evidence and control. Code repeats it later to prove it.",
     ),
     "finish_test": (FinishTest, "End this test with a status and a reason. Always the last step."),
+}
+
+# Offered as well, but only with Option 2. They read a copy, and nothing can change or run it.
+CODE_TOOLS: dict[str, tuple[type[BaseModel], str]] = {
+    "code_list": (CodeList, "List the files of the approved copy of the project's code."),
+    "code_search": (CodeSearch, "Find a text in the code. You get files, line numbers and lines."),
+    "code_read": (CodeRead, "Read some lines of a file. Secrets were replaced before."),
+    "report_lead": (
+        ReportLead,
+        "Note a place in the code that looks wrong for this test. It isn't a finding. Test it on"
+        " the product next.",
+    ),
 }
 
 

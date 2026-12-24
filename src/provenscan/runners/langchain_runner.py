@@ -23,7 +23,7 @@ from provenscan.core.limits import PER_JOB, PER_RUN, Limits
 from provenscan.core.planner import Ledger
 from provenscan.core.runner import RunJob, RunnerInfo, RunResult
 from provenscan.core.session import JobSession, Library, Run
-from provenscan.core.tools import OFFERED, Tool
+from provenscan.core.tools import CODE_TOOLS, OFFERED, Tool
 from provenscan.core.trace import Trace
 
 MODEL, EFFORT, MAX_TOKENS = "claude-opus-5-6", "medium", 16_000
@@ -120,7 +120,10 @@ class LangChainRunner:
 
     @property
     def info(self) -> RunnerInfo:
-        described = {name: [text, a.model_json_schema()] for name, (a, text) in OFFERED.items()}
+        described = {
+            name: [text, a.model_json_schema()]
+            for name, (a, text) in (OFFERED | CODE_TOOLS).items()
+        }
         return RunnerInfo(
             name="langchain", model=self.model_name, tokens_per_app=TOKENS_PER_APP,
             prompt=prompts.version(json.dumps(described, sort_keys=True)),

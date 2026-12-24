@@ -112,6 +112,9 @@ class SqlChecker(Worker):
     def case_ids(self) -> list[str]:
         return list(self.cases)
 
+    def endpoint(self, case_id: str) -> str:
+        return self.cases[case_id].endpoint
+
     def observe(
         self, method: str, path: str, query: Mapping[str, str], headers: Mapping[str, str]
     ) -> None:

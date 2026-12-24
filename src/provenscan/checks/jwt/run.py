@@ -140,6 +140,9 @@ class JwtChecker(Worker):
     def case_ids(self) -> list[str]:
         return list(self.cases)
 
+    def endpoint(self, case_id: str) -> str:
+        return self.cases[case_id].page.route.endpoint
+
     # Choosing
 
     async def sections(self, entry: str) -> dict[str, Sequence[object]]:

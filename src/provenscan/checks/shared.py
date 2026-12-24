@@ -85,6 +85,10 @@ class CaseChecker(Protocol):
 
     async def carry_out(self, case_id: str, hints: Hints) -> CheckResult: ...
 
+    def endpoint(self, case_id: str) -> str:
+        """The page that a case is about."""
+        ...
+
     def find(self, recipe: ProofRecipe) -> str | None:
         """The ID that this case has now, once the cases are worked out."""
         ...

@@ -19,9 +19,9 @@ from provenscan.checks.sqli.templates import TemplateSet, body_values, looks_lik
 from provenscan.core import prompts, tools
 from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used, used_by_run
 from provenscan.core.planner import CandidateFinding, Ledger
-from provenscan.core.recipe import Hints, ProofRecipe
-from provenscan.core.runner import JobStatus, RunJob
-from provenscan.core.tools import OFFERED, NotSent, Tool, ToolFault
+from provenscan.core.recipe import Hints, ProofRecipe, shape
+from provenscan.core.runner import CodeReader, CodeRefused, JobStatus, RunJob
+from provenscan.core.tools import CODE_TOOLS, OFFERED, NotSent, Tool, ToolFault
 from provenscan.core.trace import Trace
 from provenscan.gateway.models import Forge, GatewayResult, SafeResponse, SignInAttempt
 from provenscan.gateway.redaction import Redactor
@@ -116,7 +116,9 @@ class _Leftovers:
 class JobSession:
     def __init__(self, run: Run, entry: CatalogueEntry) -> None:
         self._run, self.entry = run, entry
-        self.instructions, self.task = run.briefing, prompts.task(entry)
+        code = run.job.code
+        self.instructions = run.briefing
+        self.task = prompts.task(entry, code.leads(entry.id) if code else None)
         self.over: Over | None = None
         self._used, self._turn = Used(), asyncio.Lock()
         self._replies: dict[str, _Reply] = {}
@@ -129,10 +131,13 @@ class JobSession:
             "compare_replies": self._compare_replies, "list_cases": self._list_cases,
             "check_cases": self._check_cases, "place_route": self._place_route,
             "report_finding": self._report_finding, "finish_test": self._finish_test,
+            "code_list": self._code_list, "code_search": self._code_search,
+            "code_read": self._code_read, "report_lead": self._report_lead,
         }  # fmt: skip
         self._checker: CaseChecker = self._make_checker(entry.id.partition("-")[0])
         self.tools = tuple(
-            Tool(name, text, arguments, calls[name]) for name, (arguments, text) in OFFERED.items()
+            Tool(name, text, arguments, calls[name])
+            for name, (arguments, text) in (OFFERED | (CODE_TOOLS if code else {})).items()
         )
 
     @property
@@ -174,7 +179,18 @@ class JobSession:
 
     @property
     def case_ids(self) -> list[str]:
-        return self._checker.case_ids
+        """Where the code points at a page, its cases come first, in case the time runs out."""
+        first, _ = self._led()
+        return [*first, *(name for name in self._checker.case_ids if name not in first)]
+
+    def _led(self) -> tuple[list[str], list[str]]:
+        """The cases on pages that leads from the code name, and named pages without a case."""
+        code = self._run.job.code
+        pages = code.lead_pages(self.entry.id) if code else frozenset[str]()
+        if not pages:
+            return [], []
+        at = {name: shape(self._checker.endpoint(name)) for name in self._checker.case_ids}
+        return [name for name, page in at.items() if page in pages], sorted(pages - {*at.values()})
 
     def give_up(self, why: str) -> None:
         """End the test without an answer. It counts as not covered."""
@@ -375,6 +391,11 @@ class JobSession:
         parts = await checker.sections(self.entry.id)
         for name in [name for name in checker.results if name not in known]:
             self._keep(checker.results[name])  # what this test skips is saved too
+        first, without = self._led()
+        if first:
+            parts = {**parts, "Try these first, because the code points at their pages": first}
+        if without:
+            parts = {**parts, "The code points at these pages, but no case covers them": without}
         return "\n\n".join(
             f"{title}:\n" + ("\n".join(map(str, lines)) or "none") for title, lines in parts.items()
         )
@@ -514,6 +535,33 @@ class JobSession:
             has = ["yes" if asked.marker in response.body else "no" for response in pair]
             lines.append(f"Has the marker: {has[0]} and {has[1]}")
         return "\n".join(lines)
+
+    # The code. These tools are only offered with Option 2, and they fail without it
+
+    async def _from_code(self, look: Callable[[CodeReader], str]) -> str:
+        code = self._run.job.code
+        if not code:
+            raise ToolFault("the owner hasn't approved reading the code")
+        try:
+            return await asyncio.to_thread(look, code)
+        except CodeRefused as error:
+            raise ToolFault(str(error)) from None
+
+    async def _code_list(self, asked: tools.CodeList) -> str:
+        return prompts.untrusted(await self._from_code(lambda code: code.listing(asked.path)))
+
+    async def _code_search(self, asked: tools.CodeSearch) -> str:
+        found = await self._from_code(lambda code: code.search(asked.text, asked.path))
+        return prompts.untrusted(found)
+
+    async def _code_read(self, asked: tools.CodeRead) -> str:
+        text = await self._from_code(lambda code: code.read(asked.path, asked.start, asked.end))
+        return prompts.untrusted(text)
+
+    async def _report_lead(self, asked: tools.ReportLead) -> str:
+        return await self._from_code(lambda code: code.report(
+            self.entry.id, asked.path, asked.line, asked.reason, asked.endpoint
+        ))  # fmt: skip
 
     async def _report_finding(self, asked: tools.ReportFinding) -> str:
         for evidence_id in (*asked.evidence_ids, *asked.control_evidence_ids):

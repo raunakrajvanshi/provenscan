@@ -100,6 +100,9 @@ class Checker(Worker):
     def case_ids(self) -> list[str]:
         return list(self.cases)
 
+    def endpoint(self, case_id: str) -> str:
+        return self.cases[case_id].route.endpoint
+
     async def sections(self, entry: str) -> dict[str, Sequence[object]]:
         cases = await self.prepare(entry)
         return {

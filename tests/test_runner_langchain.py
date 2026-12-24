@@ -11,7 +11,7 @@ from anthropic import AsyncAnthropic
 from langchain_core.tracers import context
 
 from provenscan.core.runner import AgentRunner
-from provenscan.core.tools import OFFERED
+from provenscan.core.tools import CODE_TOOLS, OFFERED
 from provenscan.runners.langchain_runner import EFFORT, MODEL, PROVIDER, claude
 from tests.agent_world import AgentWorld, finish, get, says
 
@@ -107,3 +107,14 @@ def test_the_real_model_is_asked_the_right_way(
     }  # fmt: skip
     # Cached tokens count too, so the limit is about everything the model reads.
     assert result.input_tokens == 2 * 97 and result.output_tokens == 6
+
+
+def test_new_words_for_a_code_tool_are_a_new_prompt_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Otherwise two results with different instructions would look comparable."""
+    runner = AgentWorld(tmp_path).runner()
+    before = runner.info.prompt
+    arguments, _ = CODE_TOOLS["code_read"]
+    monkeypatch.setitem(CODE_TOOLS, "code_read", (arguments, "Read anything."))
+    assert runner.info.prompt != before

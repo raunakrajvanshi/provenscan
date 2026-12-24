@@ -118,6 +118,9 @@ class Settled:
     async def carry_out(self, case_id: str, _hints: Hints) -> CheckResult:
         return self.results[case_id]
 
+    def endpoint(self, case_id: str) -> str:
+        return self.results[case_id].endpoint
+
 
 @contextmanager
 def settled(*, applies: bool = True) -> Generator[None]:
