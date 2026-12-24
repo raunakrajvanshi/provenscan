@@ -1,0 +1,173 @@
+# Who may do what. Code can't say what the owner intended, so these are places to look at.
+rules:
+  - id: no-check-of-the-record
+    languages: [python]
+    severity: ERROR
+    message: This page reads a record by its ID, and calls nothing that checks who may see it.
+    metadata: {entry: RBAC-01, also: [RBAC-06]}
+    patterns:
+      - pattern: |
+          @$APP.get(...)
+          def $HANDLER(..., $ID: $TYPE, ...):
+              ...
+      - metavariable-regex: {metavariable: $ID, regex: '(?i)^(\w*_)?(id|uuid|pk|key|number|ref|reference|slug)$'}
+      - pattern-not-regex: '(?i)\b\w*(allow|authori[sz]e|permission|permit|check_access|can_|ensure|require|reachable|owns|forbid|guard|policy)\w*\s*\('
+      - focus-metavariable: $HANDLER
+
+  - id: check-without-the-record
+    languages: [python]
+    severity: ERROR
+    message: >-
+      The check of who may do this isn't given the record, so it can only look at the role. It can't
+      see whose record it is.
+    metadata: {entry: RBAC-06, also: [RBAC-01]}
+    patterns:
+      - pattern: $O.$CHECK(..., $NAME=None, ...)
+      - metavariable-regex: {metavariable: $CHECK, regex: '(?i)\w*(allow|authori[sz]e|permission|permit|check_access|ensure|require)\w*'}
+      - metavariable-regex: {metavariable: $NAME, regex: '(?i)^(row|record|obj|object|item|resource|target|instance|owner)$'}
+
+  - id: check-only-sometimes
+    languages: [python]
+    severity: ERROR
+    message: The check of who may do this is only made under a condition, so some roles skip it.
+    metadata: {entry: RBAC-02, also: [RBAC-04]}
+    patterns:
+      - pattern: |
+          if $CONDITION:
+              $O.$CHECK(...)
+      - metavariable-regex: {metavariable: $CHECK, regex: '(?i)\w*(allow|authori[sz]e|permission|permit|check_access|ensure|require)\w*'}
+      - metavariable-regex: {metavariable: $CONDITION, regex: '(?is).*role.*'}
+
+  - id: check-for-reading-only
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This part is also used for changing or deleting, but it only checks whether the person may
+      read.
+    metadata: {entry: RBAC-05}
+    patterns:
+      - pattern-inside: |
+          def $HELPER(..., $ACTION: $TYPE, ...):
+              ...
+      - metavariable-regex: {metavariable: $ACTION, regex: '(?i)^(action|verb|operation|permission|mode|method)$'}
+      - pattern: $O.$CHECK(..., "read", ...)
+      - metavariable-regex: {metavariable: $CHECK, regex: '(?i)\w*(allow|authori[sz]e|permission|permit|check_access|ensure|require)\w*'}
+
+  - id: change-without-a-check
+    languages: [python]
+    severity: ERROR
+    message: This page changes or deletes a record by its ID, and calls nothing that checks who may.
+    metadata: {entry: RBAC-05, also: [RBAC-01]}
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @$APP.put(...)
+              def $HANDLER(..., $ID: $TYPE, ...):
+                  ...
+          - pattern: |
+              @$APP.patch(...)
+              def $HANDLER(..., $ID: $TYPE, ...):
+                  ...
+          - pattern: |
+              @$APP.delete(...)
+              def $HANDLER(..., $ID: $TYPE, ...):
+                  ...
+      - metavariable-regex: {metavariable: $ID, regex: '(?i)^(\w*_)?(id|uuid|pk|key|number|ref|reference|slug)$'}
+      - pattern-not-regex: '(?i)\b\w*(allow|authori[sz]e|permission|permit|check_access|can_|ensure|require|reachable|owns|forbid|guard|policy)\w*\s*\('
+      - focus-metavariable: $HANDLER
+
+  - id: role-from-the-request
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A field that decides what somebody may do is accepted from the request, on a page where people
+      change their own data.
+    metadata: {entry: RBAC-03}
+    patterns:
+      - pattern-inside: |
+          @$APP.$VERB(...)
+          def $HANDLER(...):
+              ...
+      - metavariable-regex: {metavariable: $VERB, regex: '^(post|put|patch)$'}
+      - pattern-either:
+          - pattern: $FIELDS.append("$FIELD")
+          - pattern: $FIELDS.add("$FIELD")
+          - pattern: $FIELDS += ["$FIELD", ...]
+          - patterns:
+              - pattern: $FIELDS = [..., "$FIELD", ...]
+      - metavariable-regex: {metavariable: $FIELD, regex: '(?i)^(role|roles|is_admin|admin|is_staff|is_superuser|permissions?|scope|groups?|access_level|user_type)$'}
+
+  - id: every-field-from-the-request
+    languages: [python]
+    severity: WARNING
+    message: Every field of the request is copied into the record, and one of them may be the role.
+    metadata: {entry: RBAC-03}
+    patterns:
+      - pattern-inside: |
+          @$APP.$VERB(...)
+          def $HANDLER(..., $BODY: $TYPE, ...):
+              ...
+      - metavariable-regex: {metavariable: $VERB, regex: '^(post|put|patch)$'}
+      - pattern-either:
+          - pattern: $RECORD.update($BODY)
+          - pattern: $RECORD.update($BODY.$DUMP(...))
+          - pattern: $MODEL(..., **$BODY, ...)
+          - pattern: $MODEL(..., **$BODY.$DUMP(...), ...)
+          - pattern: |
+              for $KEY, $VALUE in $BODY.$DUMP(...):
+                  ...
+                  setattr($RECORD, $KEY, $VALUE)
+
+  - id: whole-record-returned
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The whole record is read and returned. If some of its fields are private, every role that may
+      open it gets them.
+    metadata: {entry: RBAC-07}
+    patterns:
+      - pattern-inside: |
+          @$APP.get(...)
+          def $HANDLER(..., $ID: $TYPE, ...):
+              ...
+      - metavariable-regex: {metavariable: $ID, regex: '(?i)^(\w*_)?(id|uuid|pk|key|number|ref|reference|slug)$'}
+      - pattern-not-inside: |
+          def $HANDLER(...):
+              ...
+              for $FIELD in $FIELDS:
+                  ...
+              ...
+      - pattern-not-inside: |
+          def $HANDLER(...):
+              ...
+              for $FIELD, $ROLES in $FIELDS:
+                  ...
+              ...
+      - pattern: '"=~/(?i)^\s*select\s+(\w+\.)?\*/"'
+
+  - id: role-from-the-token
+    languages: [python]
+    severity: ERROR
+    message: >-
+      What somebody may do is decided by the role inside the login token. After a role is taken
+      away, an old token still has it.
+    metadata: {entry: RBAC-08}
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $TOKEN.$ROLE
+          - metavariable-regex: {metavariable: $ROLE, regex: '(?i)^(token|claims?|jwt|session)_?roles?$'}
+      - patterns:
+          - pattern-either:
+              - pattern: $CLAIMS["$ROLE"]
+              - pattern: $CLAIMS.get("$ROLE", ...)
+          - metavariable-regex: {metavariable: $CLAIMS, regex: '(?i)^(\w*\.)*\w*(claims?|payload|token|decoded)\w*$'}
+          - metavariable-regex: {metavariable: $ROLE, regex: '(?i)^(role|roles|is_admin|scope|scopes|permissions?|groups?)$'}
+    pattern-sinks:
+      - pattern: $A == $B
+      - pattern: $A != $B
+      - pattern: $A in $B
+      - pattern: $A not in $B
+      - patterns:
+          - pattern: $CHECK(...)
+          - metavariable-regex: {metavariable: $CHECK, regex: '(?i)^(\w+\.)*\w*(scope_for|allow|authori[sz]e|permission|permit|check_access|ensure|require|can_)\w*$'}

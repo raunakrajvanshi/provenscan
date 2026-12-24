@@ -36,9 +36,11 @@ tester = ["langchain>=1.7", "langchain-anthropic>=1.9"]
 library = ["numpy>=2", "sentence-transformers>=6"]
 # Only where the reports are shown.
 site = ["jinja2>=3.1"]
+# Only where code is inspected. The exact version, because its answers decide what is looked at.
+code = ["semgrep==1.190.0"]
 
 [tool.uv]
-default-groups = ["dev", "library", "model", "site", "tester"]
+default-groups = ["code", "dev", "library", "model", "site", "tester"]
 
 [tool.ruff]
 line-length = 100
@@ -50,11 +52,12 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
 ignore = ["B008"] # FastAPI declares dependencies in default arguments
 
 [tool.pytest.ini_options]
-addopts = "-q -m 'not lab and not search_model'"
+addopts = "-q -m 'not lab and not search_model and not secret_scanner'"
 testpaths = ["tests"]
 markers = [
     "lab: needs the private Docker network and database",
     "search_model: needs `provenscan library fetch-model` first",
+    "secret_scanner: needs `provenscan code install-scanner` first",
 ]
 
 [tool.pyright]

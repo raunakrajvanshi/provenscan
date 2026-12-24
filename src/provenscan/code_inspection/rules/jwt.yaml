@@ -1,0 +1,149 @@
+# How login tokens are checked.
+rules:
+  - id: no-signature-needed
+    languages: [python]
+    severity: ERROR
+    message: A token that names "none" as its signing method is treated as a case of its own.
+    metadata: {entry: JWT-01}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $METHOD == "$NONE"
+              - pattern: $METHOD in [..., "$NONE", ...]
+              - pattern: $METHOD in (..., "$NONE", ...)
+              - pattern: $JWT.decode(..., algorithms=[..., "$NONE", ...], ...)
+          - metavariable-regex: {metavariable: $NONE, regex: '(?i)^none$'}
+          - pattern-not-inside: |
+              if <... $METHOD == "$NONE" ...>:
+                  raise ...
+
+  - id: token-chooses-the-method
+    languages: [python]
+    severity: ERROR
+    message: >-
+      The token itself says how it's to be checked. Somebody could sign one with the public key, as
+      if that were a shared secret.
+    metadata: {entry: JWT-02}
+    pattern-either:
+      - pattern: |
+          if $HEADER.get("alg") == "HS256":
+              ...
+      - pattern: |
+          if $HEADER["alg"] == "HS256":
+              ...
+      - pattern: |
+          if $HEADER["alg"].startswith("HS"):
+              ...
+      - pattern: jwt.decode(..., algorithms=[$HEADER["alg"]], ...)
+      - pattern: jwt.decode(..., algorithms=[$HEADER.get("alg")], ...)
+      - pattern: jwt.decode(..., algorithms=[..., "RS256", ..., "HS256", ...], ...)
+      - pattern: jwt.decode(..., algorithms=[..., "HS256", ..., "RS256", ...], ...)
+
+  - id: no-list-of-methods
+    languages: [python]
+    severity: ERROR
+    message: The token is read without a fixed list of signing methods.
+    metadata: {entry: JWT-02, also: [JWT-01]}
+    patterns:
+      - pattern-either:
+          - pattern: jwt.decode($TOKEN, $KEY)
+          - pattern: jwt.decode($TOKEN, $KEY, algorithms=None)
+          - pattern: jwt.decode($TOKEN, key=$KEY)
+
+  - id: signature-not-checked
+    languages: [python]
+    severity: ERROR
+    message: The contents of the token are used without checking its signature.
+    metadata: {entry: JWT-03}
+    pattern-either:
+      - pattern: jwt.decode(..., options={..., "verify_signature":False, ...}, ...)
+      - pattern: jwt.decode(..., verify=False, ...)
+      - pattern: jwt.get_unverified_claims(...)
+      - patterns:
+          - pattern-inside: |
+              def $CHECK(..., $TOKEN: $TYPE, ...):
+                  ...
+          - metavariable-regex: {metavariable: $TOKEN, regex: '(?i)^(raw_?)?(token|jwt|bearer)$'}
+          - metavariable-regex: {metavariable: $CHECK, regex: '(?i)^(?!.*(split|parse|header|encode|issue|mask|hash|unverified|redact)).*$'}
+          - pattern: return $RESULT
+          - metavariable-regex: {metavariable: $RESULT, regex: '(?is)^(?!.*(verify|\.decode\(|compare_digest|introspect|validate)).*(split|json\.loads|b64|unverified).*'}
+
+  - id: signing-secret-in-the-code
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A secret for signing tokens is written in the code. Everybody who can read the code can make
+      tokens, and a short one can be guessed.
+    metadata: {entry: JWT-04}
+    pattern-either:
+      - patterns:
+          - pattern: $NAME = "..."
+          - metavariable-regex: {metavariable: $NAME, regex: '(?i)^(\w+\.)*\w*(secret|signing_?key|jwt_?key|hmac_?key)\w*$'}
+          - pattern-not: $NAME = ""
+      - pattern: jwt.encode($CLAIMS, "...", ...)
+      - pattern: jwt.decode($TOKEN, "...", ...)
+      - patterns:
+          - pattern-either:
+              - pattern: os.environ.get("$NAME", "...")
+              - pattern: os.getenv("$NAME", "...")
+          - metavariable-regex: {metavariable: $NAME, regex: '(?i).*(secret|signing_?key|jwt_?key|hmac_?key).*'}
+      - pattern: hmac.new(b"...", ...)
+
+  - id: key-from-the-token
+    languages: [python]
+    severity: ERROR
+    message: The token says which key it's to be checked with, or where to get that key.
+    metadata: {entry: JWT-05}
+    patterns:
+      - pattern-either:
+          - pattern: $HEADER["$NAME"]
+          - pattern: $HEADER.get("$NAME", ...)
+      - metavariable-regex: {metavariable: $NAME, regex: '^(jku|jwk|x5u|x5c)$'}
+      - metavariable-regex: {metavariable: $HEADER, regex: '(?i).*head.*'}
+
+  - id: key-file-from-the-token
+    languages: [python]
+    severity: ERROR
+    message: The key ID in the token becomes part of a path or a command.
+    metadata: {entry: JWT-05}
+    mode: taint
+    pattern-sources:
+      - pattern: $HEADER["kid"]
+      - pattern: $HEADER.get("kid", ...)
+    pattern-sinks:
+      - pattern: open(...)
+      - pattern: $FOLDER / ...
+      - pattern: os.path.join(...)
+      - pattern: $DB.execute(...)
+
+  - id: end-time-not-checked
+    languages: [python]
+    severity: ERROR
+    message: The end time of the token isn't checked here.
+    metadata: {entry: JWT-06}
+    pattern-either:
+      - pattern: jwt.decode(..., options={..., "verify_exp":False, ...}, ...)
+      - patterns:
+          - pattern: $CHECK(..., $NAME=False, ...)
+          - metavariable-regex: {metavariable: $NAME, regex: '(?i)^(verify_|check_|require_)?(exp|expiry|expiration|expires|lifetime)$'}
+
+  - id: sign-out-not-checked
+    languages: [python]
+    severity: ERROR
+    message: Nothing looks here whether the person has signed out.
+    metadata: {entry: JWT-07}
+    patterns:
+      - pattern: $CHECK(..., $NAME=False, ...)
+      - metavariable-regex: {metavariable: $NAME, regex: '(?i)^(verify_|check_)?(revo\w+|blocklist|blacklist|denylist|signed_out|logout|session)$'}
+
+  - id: sender-not-checked
+    languages: [python]
+    severity: ERROR
+    message: Who issued the token, or for which product, isn't checked here.
+    metadata: {entry: JWT-08}
+    pattern-either:
+      - pattern: jwt.decode(..., options={..., "verify_aud":False, ...}, ...)
+      - pattern: jwt.decode(..., options={..., "verify_iss":False, ...}, ...)
+      - patterns:
+          - pattern: $CHECK(..., $NAME=False, ...)
+          - metavariable-regex: {metavariable: $NAME, regex: '(?i)^(verify_|check_)?(aud|audience|iss|issuer|origin|sender)$'}

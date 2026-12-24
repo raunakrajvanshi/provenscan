@@ -46,6 +46,34 @@ class JobOutcome(_Strict):
     reason: str = ""
 
 
+class CodeRefused(Exception):
+    """The code can't be read like that, or not any more. The message says why."""
+
+
+class CodeReader(Protocol):
+    """The approved copy of the code. It exists only with Option 2, and it's read-only.
+
+    Each method asks for consent again, and raises `CodeRefused` if the answer is no."""
+
+    def listing(self, folder: str) -> str: ...
+
+    def search(self, text: str, folder: str) -> str: ...
+
+    def read(self, file: str, start: int, end: int | None) -> str: ...
+
+    def report(self, entry_id: str, file: str, line: int, reason: str, endpoint: str) -> str:
+        """Keep a place that looks wrong, for the live tests. It's never a finding."""
+        ...
+
+    def leads(self, entry_id: str) -> tuple[str, ...]:
+        """The places found so far for one test, each as a line of text."""
+        ...
+
+    def lead_pages(self, entry_id: str) -> frozenset[str]:
+        """The pages that these places belong to, such as `GET /notes/{}`."""
+        ...
+
+
 class RunResult(_Strict):
     findings: tuple[Finding, ...] = ()
     jobs: tuple[JobOutcome, ...] = ()
@@ -85,6 +113,8 @@ class RunJob:
     """Keep no notes or traces of this run anywhere."""
     off_limits: tuple[str, ...] = ()
     """Paths that the owner doesn't want touched. The gateway blocks them too."""
+    code: CodeReader | None = None
+    """Only with Option 2. Without it, the AI has no tools for code at all."""
     allowed: Callable[[], Awaitable[str]] | None = None
     """Is there consent right now? An empty text means yes, and anything else says why not.
     Without this, an interrupted run can't go on."""

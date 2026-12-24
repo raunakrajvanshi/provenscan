@@ -1,8 +1,11 @@
 """How to repeat one proof without an AI. Each check module makes these, and module 10 uses them."""
 
+import re
 from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict, Field
+
+_PARAMETER = re.compile(r"\{[^/{}]*\}|<[^/<>]*>|:\w+")
 
 
 class _Strict(BaseModel):
@@ -40,3 +43,9 @@ class ProofRecipe(_Strict):
     """The case in the check's own words. Its number isn't used, because it can change."""
     hints: Hints = Hints()
     seen: SeenInput | None = None
+
+
+def shape(endpoint: str) -> str:
+    """The same text for `GET /notes/{id}`, `GET /notes/<int:n>` and `get /notes/{note_id}/`."""
+    verb, _, path = endpoint.partition(" ")
+    return f"{verb.upper()} {_PARAMETER.sub('{}', path).rstrip('/') or '/'}"

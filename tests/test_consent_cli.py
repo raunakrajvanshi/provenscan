@@ -46,6 +46,21 @@ def terminal(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Terminal:
     return Terminal(tmp_path, capsys)
 
 
+def test_the_risk_of_sharing_code_is_said_before_the_approvals(terminal: Terminal) -> None:
+    warning = "no scanner finds every one"
+    assert warning not in terminal.run("show", terminal.active())[1], "Option 1 has no code"
+    details = yaml.safe_load(terminal.request.read_text()) | {
+        name: request(2)[name] for name in ("option", "code_scope")
+    }
+    terminal.request.write_text(yaml.safe_dump(details))
+    _, output = terminal.run("create", "--file", str(terminal.request), "--by", OWNER)
+    assert warning in output
+    consent = output.split()[0]
+    for kind, by in (("owner", OWNER), ("security", LEAD)):
+        assert warning in terminal.run("approve", consent, "--as", kind, "--by", by)[1]
+    assert warning not in terminal.run("approve", consent, "--as", "code_sharing", "--by", LEAD)[1]
+
+
 def test_create_approve_check_and_withdraw(terminal: Terminal) -> None:
     consent = terminal.active()
     assert terminal.run("check", consent) == (0, "allowed: permission is active\n")

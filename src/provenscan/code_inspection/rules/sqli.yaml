@@ -1,0 +1,80 @@
+# Database commands that are built from text. Each rule says what it means in the library's terms.
+rules:
+  - id: sql-from-request
+    languages: [python]
+    severity: ERROR
+    message: A value from the request becomes part of the text of a database command.
+    metadata: {entry: SQLI-01}
+    mode: taint
+    pattern-sources: &from_request
+      - patterns:
+          - pattern-inside: |
+              @$APP.$VERB(...)
+              def $HANDLER(..., $INPUT: $TYPE, ...):
+                  ...
+          - metavariable-regex: {metavariable: $VERB, regex: '^(get|post|put|patch|delete|route|websocket|api_route)$'}
+          # These are what a framework hands in. They aren't written by the visitor.
+          - metavariable-regex: {metavariable: $TYPE, regex: '(?s)^(?!(int|float|bool|UUID|date|datetime|User|Request|Response|Session|AsyncSession|Depends)\b).*'}
+          - metavariable-regex: {metavariable: $INPUT, regex: '^(?!(me|user|current_user|db|session)$).*'}
+          - focus-metavariable: $INPUT
+          - pattern: $INPUT
+      - patterns:
+          - pattern: $REQUEST.$PLACE
+          - metavariable-regex: {metavariable: $REQUEST, regex: '^(.*\.)?_?request$'}
+          - metavariable-regex: {metavariable: $PLACE, regex: '^(args|form|values|json|data|cookies|headers|GET|POST|query_params|path_params|get_json|body)$'}
+    pattern-sanitizers: &made_safe
+      - pattern: int(...)
+      - pattern: float(...)
+      - pattern: uuid.UUID(...)
+      - pattern: psycopg.sql.Identifier(...)
+      - pattern: psycopg.sql.Literal(...)
+      - pattern: psycopg2.sql.Identifier(...)
+      - pattern: psycopg2.sql.Literal(...)
+      # A fixed list of choices, and queries that a library builds with parameters. Text that is put
+      # into those, such as text(f"..."), is still found by itself.
+      - pattern: '{...}.get(...)'
+      - pattern: '{...}[...]'
+      - {pattern: $QUERY.where(...), exact: true}
+      - {pattern: $QUERY.filter(...), exact: true}
+      - {pattern: $QUERY.filter_by(...), exact: true}
+      - {pattern: $QUERY.values(...), exact: true}
+      - {pattern: $QUERY.order_by(...), exact: true}
+    pattern-sinks: &into_a_command
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.$RUN($QUERY, ...)
+              - pattern: $RUN($QUERY, ...)
+          - metavariable-regex: {metavariable: $RUN, regex: '(?i)^(execute\w*|executescript|raw\w*|query\w*|run_query|run_sql|sql|text|read_sql\w*|fetch\w*|select\w*|scalar\w*|extra)$'}
+          # Look at the text inside a query that a library builds, and not at the query as a whole.
+          - pattern-not: $DB.$RUN($BUILT.where(...), ...)
+          - pattern-not: $DB.$RUN($BUILT.filter(...), ...)
+          - pattern-not: $DB.$RUN($BUILT.filter_by(...), ...)
+          - pattern-not: $DB.$RUN($BUILT.values(...), ...)
+          - pattern-not: $DB.$RUN($BUILT.order_by(...), ...)
+          - focus-metavariable: $QUERY
+      - patterns:
+          - pattern: $WHOLE
+          - pattern-either:
+              - pattern: f"..."
+              - pattern: $LEFT + $RIGHT
+              - pattern: $LEFT % $RIGHT
+              - pattern: $LEFT.format(...)
+          # Asked of this text only. Otherwise a command nearby would make any text look like one.
+          - metavariable-regex: {metavariable: $WHOLE, regex: '(?is).*["''].*\b(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|order\s+by|where\s.+(=|like))'}
+
+  - id: sql-from-elsewhere
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Text is put into a database command. It doesn't come straight from this request, but it may
+      have been saved by an earlier one.
+    metadata: {entry: SQLI-07}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$RUN(f"...{$VALUE}...", ...)
+          - pattern: $DB.$RUN($TEXT + $VALUE, ...)
+          - pattern: $DB.$RUN($TEXT % $VALUE, ...)
+          - pattern: $DB.$RUN($TEXT.format(..., $VALUE, ...), ...)
+      - metavariable-regex: {metavariable: $RUN, regex: '(?i)^(execute\w*|executescript|raw\w*|query\w*|run_query|run_sql|sql|text|read_sql\w*|extra)$'}
+      - pattern-not: $DB.$RUN("..." + "...", ...)
+      - metavariable-regex: {metavariable: $VALUE, regex: '^(?!["'']|(int|float|uuid\.UUID|UUID)\().*'}

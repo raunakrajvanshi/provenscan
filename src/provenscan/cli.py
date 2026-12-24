@@ -12,6 +12,8 @@ from typing import Any, cast, get_args
 import yaml
 from pydantic import ValidationError
 
+from provenscan.code_inspection import cli as code
+from provenscan.code_inspection.snapshot import InspectionError
 from provenscan.consent.approvals import ApprovalKind
 from provenscan.consent.models import ConsentError
 from provenscan.consent.service import ConsentRecord, ConsentService
@@ -34,8 +36,8 @@ from provenscan.scoring.score import ScoreError
 from provenscan.sealed import SealError
 
 MODULE_ERRORS = (
-    Blocked, ControlError, FindingError, LibraryError, LogError, ReportError, RunError,
-    ScoreError, SealError,
+    Blocked, ControlError, FindingError, InspectionError, LibraryError, LogError, ReportError,
+    RunError, ScoreError, SealError,
 )  # fmt: skip
 
 
@@ -80,10 +82,17 @@ def _parser() -> argparse.ArgumentParser:
     library.add(modules)
     evaluation.add(modules)
     agent.add(modules)
+    code.add(modules)
     findings.add(modules)
     scoring.add(modules)
     reports.add(modules)
     return parser
+
+
+ABOUT_CODE = (
+    "Before you approve: the AI provider will get parts of this code. Secrets are replaced first, "
+    "but no scanner finds every one. So replace any secret that is stored in the code."
+)
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -97,8 +106,10 @@ def _read(path: Path) -> dict[str, Any]:
 
 
 def _summary(record: ConsentRecord) -> str:
-    waiting = f", waiting for: {', '.join(record.missing)}" if record.state == "draft" else ""
-    return f"{record.id} is {record.state}{waiting}"
+    if record.state != "draft":
+        return f"{record.id} is {record.state}"
+    waiting = f"{record.id} is draft, waiting for: {', '.join(record.missing)}"
+    return f"{waiting}\n{ABOUT_CODE}" if record.details.code_scope else waiting
 
 
 def _consent(args: argparse.Namespace) -> int:
@@ -143,7 +154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "consent": _consent, "gateway": gateway.run, "library": library.run,
             "evaluation": evaluation.run,
             "agent": agent.run, "findings": findings.run, "score": scoring.run,
-            "report": reports.run,
+            "report": reports.run, "code": code.run,
         }  # fmt: skip
         return modules[args.module](args)
     except (ConsentError, *MODULE_ERRORS, sqlite3.Error, OSError, ValidationError) as error:
