@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} - ProvenScan</title>
+{% if inline_style %}<style>{{ inline_style }}</style>{% else %}<link rel="stylesheet" href="/style.css">{% endif %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header>
+  <p class="brand">ProvenScan</p>
+  {% if viewer and not inline_style %}
+  <nav aria-label="Main"><a href="/projects">Projects</a>
+    <form method="post" action="/sign-out"><button>Sign out {{ viewer|shown }}</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main id="content">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

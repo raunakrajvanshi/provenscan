@@ -26,13 +26,16 @@ from provenscan.gateway.models import Blocked
 from provenscan.gateway.records import LogError
 from provenscan.library import cli as library
 from provenscan.library.catalogue import LibraryError
+from provenscan.reports import cli as reports
+from provenscan.reports.people import ReportError
 from provenscan.runners import cli as agent
 from provenscan.scoring import cli as scoring
 from provenscan.scoring.score import ScoreError
 from provenscan.sealed import SealError
 
 MODULE_ERRORS = (
-    Blocked, ControlError, FindingError, LibraryError, LogError, RunError, ScoreError, SealError,
+    Blocked, ControlError, FindingError, LibraryError, LogError, ReportError, RunError,
+    ScoreError, SealError,
 )  # fmt: skip
 
 
@@ -79,6 +82,7 @@ def _parser() -> argparse.ArgumentParser:
     agent.add(modules)
     findings.add(modules)
     scoring.add(modules)
+    reports.add(modules)
     return parser
 
 
@@ -139,6 +143,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "consent": _consent, "gateway": gateway.run, "library": library.run,
             "evaluation": evaluation.run,
             "agent": agent.run, "findings": findings.run, "score": scoring.run,
+            "report": reports.run,
         }  # fmt: skip
         return modules[args.module](args)
     except (ConsentError, *MODULE_ERRORS, sqlite3.Error, OSError, ValidationError) as error:

@@ -1,0 +1,41 @@
+{# The top of both reports. Every number comes from the stored score. #}
+{% macro top(data) %}
+{% set result = data.score.result %}
+<section class="score {{ 'none' if result.total is none else 'level-' ~ (result.label|lower|replace(' ', '-')) }}" aria-label="Score">
+  {% if result.total is none %}
+  <p class="number">Incomplete</p>
+  {% else %}
+  <p class="number">{{ result.total }}<span> out of 100</span></p>
+  <p class="label">{{ result.label }}{% if result.status == "draft" %} (draft){% endif %}</p>
+  {% endif %}
+  <p>{{ data.main_reason|shown }}</p>
+</section>
+{% if result.status == "draft" and not data.deleted %}
+<p class="note"><strong>This is a draft.</strong> Something must still be reviewed or repeated, so the score can change.</p>
+{% endif %}
+{% if data.changed_since %}
+<p class="note"><strong>The findings have changed</strong> since this score was calculated. Ask for a new score.</p>
+{% endif %}
+<dl class="facts">
+  <div><dt>Tests completed</dt><dd>{{ result.completed }} of {{ result.counted }}{% if result.counted %} ({{ result|share }}%){% endif %}</dd></div>
+  <div><dt>What was looked at</dt><dd>{{ result.option|option }}</dd></div>
+  <div><dt>Date</dt><dd>{{ data.score.at|day }}</dd></div>
+  <div><dt>Rules</dt><dd>Version {{ result.rules_version }}</dd></div>
+</dl>
+{% endmacro %}
+
+{% macro parts(result) %}
+<div class="wide" role="region" aria-label="Points of each area" tabindex="0">
+<table>
+<thead><tr><th scope="col">Area</th><th scope="col">Points</th></tr></thead>
+<tbody>
+{% for area in result.areas %}
+<tr><th scope="row">{{ area.name }}</th><td>{% if area.applies %}{{ area.points }} of {{ area.weight }}{% else %}Doesn't apply{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if result.limit and result.raw > result.limit.most %}
+<p>Together that is {{ result.raw }} of 100. While a {{ result.limit.because }} problem is open, the score can't be higher than {{ result.limit.most }}.</p>
+{% endif %}
+{% endmacro %}

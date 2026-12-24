@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical details for Riverside Clinic bookings (invented) - ProvenScan</title>
+<style>:root {
+  color-scheme: light dark;
+  --paper: #ffffff; --soft: #f3f5f8; --ink: #1b2330; --quiet: #4d5868; --line: #c9d0da;
+  --link: #174ea6; --note: #fff4d6; --bad: #a11616; --warn: #8a4b00; --mild: #2f5d8a; --good: #17653a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12161d; --soft: #1c232d; --ink: #e8ecf2; --quiet: #b0bac8; --line: #3a4554;
+    --link: #9cc0ff; --note: #3a2f10; --bad: #ff9c94; --warn: #ffc27a; --mild: #a5cbf0; --good: #8edbac;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+header, main { max-width: 60rem; margin: 0 auto; padding: 1rem 1.25rem; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+nav { display: flex; gap: 1.25rem; align-items: center; }
+.brand { margin: 0; font-weight: 700; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: .5rem; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 1rem 0; }
+h2 { font-size: 1.3rem; margin: 2.25rem 0 .5rem; }
+h3 { font-size: 1.1rem; margin: 0 0 .5rem; }
+h4 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
+h5 { font-size: .95rem; margin: 1rem 0 .25rem; }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+small { color: var(--quiet); }
+button, input { font: inherit; padding: .45rem .8rem; border: 1px solid var(--quiet); border-radius: .4rem; background: var(--soft); color: var(--ink); }
+.sign-in { display: grid; gap: .5rem; max-width: 22rem; }
+.sign-in button { margin-top: .5rem; }
+.score { border-left: .5rem solid var(--level); background: var(--soft); padding: 1rem 1.25rem; border-radius: .4rem; }
+.score p { margin: 0 0 .25rem; }
+.score .number { font-size: 2.75rem; font-weight: 700; line-height: 1.1; }
+.score .number span { font-size: 1.1rem; font-weight: 400; }
+.score .label { font-size: 1.2rem; font-weight: 700; color: var(--level); }
+.none { --level: var(--quiet); } .level-stop-and-fix { --level: var(--bad); } .level-fix-soon { --level: var(--warn); }
+.level-good { --level: var(--mild); } .level-strong { --level: var(--good); }
+.note { background: var(--note); padding: .75rem 1rem; border-radius: .4rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+dt { color: var(--quiet); font-size: .9rem; }
+dd { margin: 0 0 .75rem; }
+article { border: 1px solid var(--line); border-radius: .4rem; padding: 1rem 1.25rem; margin: 1rem 0; }
+article dl { margin: 0; }
+li { margin: .4rem 0; }
+.severity { display: inline-block; border: 1px solid currentColor; border-radius: 1rem; padding: 0 .6rem; font-size: .85rem; font-weight: 700; }
+.critical { color: var(--bad); } .high { color: var(--warn); } .medium { color: var(--mild); } .low { color: var(--quiet); }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+thead th { color: var(--quiet); font-size: .9rem; }
+code { font: .88rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+@media print {
+  :root { --paper: #fff; --soft: #fff; --ink: #000; --note: #fff; }
+  nav, .skip { display: none; }
+  .note, .score { border: 1px solid #000; }
+  article { break-inside: avoid-page; }
+}
+</style></head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header>
+  <p class="brand">ProvenScan</p>
+</header>
+<main id="content">
+<h1>Technical details for Riverside Clinic bookings (invented)</h1>
+<section class="score level-fix-soon" aria-label="Score">
+  <p class="number">69<span> out of 100</span></p>
+  <p class="label">Fix soon</p>
+  <p>A high problem is open. Until it&#39;s fixed, the score can&#39;t be higher than 69. Without this limit it would be 82.</p>
+</section>
+<dl class="facts">
+  <div><dt>Tests completed</dt><dd>21 of 22 (95.4%)</dd></div>
+  <div><dt>What was looked at</dt><dd>Option 2: the product, its documents and its code</dd></div>
+  <div><dt>Date</dt><dd>7 January 2027</dd></div>
+  <div><dt>Rules</dt><dd>Version 1</dd></div>
+</dl>
+
+<p class="note"><strong>Confidential.</strong> These details could help an attacker. Share them only with people who fix the problems.</p>
+<h2>Open problems</h2>
+<article id="F-1">
+<h3>RBAC-02: Use a higher role&#39;s feature</h3>
+<p><span class="severity high">high</span> -12 points, F-1, confirmed, reviewed by Sam Security</p>
+<h4>Affected addresses</h4>
+<ul><li><code>GET /admin/export</code></li><li><code>POST /admin/users</code></li></ul><h4>In the code</h4>
+<ul><li><code>src/admin/export.py:42</code> at commit <code>000000000000</code></li></ul><h4>How to repeat it</h4>
+<p>A user with an ordinary role calls a feature meant for a higher role, such as an administrator&#39;s report, and the server answers. Also called broken function-level access or vertical privilege escalation.</p>
+<ol><li>Use the permission table to pick a route that the lower role isn&#39;t allowed to use.</li><li>Call it as the allowed role and note a marker in the reply.</li><li>Send the same request as the lower role.</li><li>Prefer routes that only read. If the route changes data, use a record created for the test and wait for a person&#39;s approval.</li></ol>
+<p><strong>It's proven if:</strong> The lower role receives the restricted marker or result that the permission table reserves for the higher role.</p>
+<p><strong>Control:</strong> The allowed role gets the marker from the same request, and a request without signing in is refused.</p>
+<h4>Evidence</h4>
+<h5><code>GET /admin/export</code>: proven</h5>
+<ul><li>Claim: the request was allowed</li><li>Accounts: nurse, admin</li><li>Last result: it was allowed</li></ul>
+<p><small>2027-01-07 14:30 UTC, product version 2.4, ProvenScan 0123456789ab, test library fedcba987654. Passwords, tokens and personal data were removed.</small></p>
+<div class="wide" role="region" aria-label="Requests and replies for GET /admin/export" tabindex="0">
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">Request</th><th scope="col">Reply</th></tr></thead>
+<tbody>
+<tr><th scope="row">Control</th><td><code>GET /admin/export as admin</code></td><td>200<br><code>{&#34;rows&#34;: 12}</code></td></tr>
+<tr><th scope="row">Control</th><td><code>GET /admin/export as nobody</code></td><td>401<br><code>{&#34;detail&#34;: &#34;sign in&#34;}</code></td></tr>
+<tr><th scope="row">Proof</th><td><code>GET /admin/export as nurse</code></td><td>200<br><code>{&#34;rows&#34;: 12, &#34;note&#34;: &#34;&lt;b&gt;not&lt;/b&gt; bold&#34;}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>2 more requests aren't shown.</p><h5><code>POST /admin/users</code>: proven</h5>
+<ul><li>Claim: the request was allowed</li><li>Accounts: nurse, admin</li><li>Last result: it was allowed</li></ul>
+<p><small>2027-01-07 14:30 UTC, product version 2.4, ProvenScan 0123456789ab, test library fedcba987654. Passwords, tokens and personal data were removed.</small></p>
+<div class="wide" role="region" aria-label="Requests and replies for POST /admin/users" tabindex="0">
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">Request</th><th scope="col">Reply</th></tr></thead>
+<tbody>
+<tr><th scope="row">Control</th><td><code>POST /admin/users as admin</code></td><td>200<br><code>{&#34;rows&#34;: 12}</code></td></tr>
+<tr><th scope="row">Control</th><td><code>POST /admin/users as nobody</code></td><td>401<br><code>{&#34;detail&#34;: &#34;sign in&#34;}</code></td></tr>
+<tr><th scope="row">Proof</th><td><code>POST /admin/users as nurse</code></td><td>200<br><code>{&#34;rows&#34;: 12, &#34;note&#34;: &#34;&lt;b&gt;not&lt;/b&gt; bold&#34;}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>2 more requests aren't shown.</p><h4>How to fix it</h4>
+<p>Check the role on the server for every route, and refuse by default. Keep the rules in one place so that a new route can&#39;t be missed.</p>
+<h4>Sources</h4>
+<ul><li><a href="https://cwe-api.mitre.org/api/v1/cwe/weakness/862" rel="noreferrer">Missing Authorization</a>, MITRE CWE</li><li><a href="https://cwe-api.mitre.org/api/v1/cwe/weakness/863" rel="noreferrer">Incorrect Authorization</a>, MITRE CWE</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/16-API_Testing/04-Broken_Function_Level_Authorization.md" rel="noreferrer">API Broken Function Level Authorization</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/09-Authorization/03-Privilege_Escalation.md" rel="noreferrer">Testing for Privilege Escalation</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/Authorization_Cheat_Sheet.md" rel="noreferrer">Authorization Cheat Sheet</a>, OWASP Cheat Sheet Series</li></ul>
+</article>
+<article id="F-2">
+<h3>JWT-06: Use a token after it expires</h3>
+<p><span class="severity medium">medium</span> -6 points, F-2, confirmed, reviewed by Sam Security</p>
+<h4>Affected addresses</h4>
+<ul><li><code>GET /me</code></li></ul><h4>In the code</h4>
+<p>No place in the code was linked to this problem.</p><h4>How to repeat it</h4>
+<p>A token has an end time in its exp value, but the app doesn&#39;t check it, so a stolen token works for ever.</p>
+<ol><li>Get the token with the shortest life that the app offers, and confirm that it works.</li><li>Wait until exp has passed, plus the clock difference the documents allow. Use one minute if they don&#39;t say.</li><li>Send the same unchanged token to the same read-only route.</li><li>If no token expires during the run, mark the test as not completed. Don&#39;t edit exp, because that breaks the signature.</li></ol>
+<p><strong>It's proven if:</strong> The app still accepts the unchanged token after its end time and the allowed clock difference.</p>
+<p><strong>Control:</strong> The same token worked before it expired, and a random signature is rejected.</p>
+<h4>Evidence</h4>
+<h5><code>GET /me</code>: proven</h5>
+<ul><li>Claim: the request was allowed</li><li>Accounts: nurse, admin</li><li>Last result: it was allowed</li></ul>
+<p><small>2027-01-07 14:30 UTC, product version 2.4, ProvenScan 0123456789ab, test library fedcba987654. Passwords, tokens and personal data were removed.</small></p>
+<div class="wide" role="region" aria-label="Requests and replies for GET /me" tabindex="0">
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">Request</th><th scope="col">Reply</th></tr></thead>
+<tbody>
+<tr><th scope="row">Control</th><td><code>GET /me as admin</code></td><td>200<br><code>{&#34;rows&#34;: 12}</code></td></tr>
+<tr><th scope="row">Control</th><td><code>GET /me as nobody</code></td><td>401<br><code>{&#34;detail&#34;: &#34;sign in&#34;}</code></td></tr>
+<tr><th scope="row">Proof</th><td><code>GET /me as nurse</code></td><td>200<br><code>{&#34;rows&#34;: 12, &#34;note&#34;: &#34;&lt;b&gt;not&lt;/b&gt; bold&#34;}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>2 more requests aren't shown.</p><h4>How to fix it</h4>
+<p>Check exp on every request, and refuse tokens that don&#39;t have one. Keep access tokens short-lived.</p>
+<h4>Sources</h4>
+<ul><li><a href="https://cwe-api.mitre.org/api/v1/cwe/weakness/672" rel="noreferrer">Operation on a Resource after Expiration or Release</a>, MITRE CWE</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/10-JSON_Web_Tokens.md" rel="noreferrer">Testing JSON Web Tokens</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/wstg/blob/075d570981ca1f5be1bf27aec6b0d359b957bdf1/document/10-Session_Management/07-Session_Timeout.md" rel="noreferrer">Testing Session Timeout</a>, OWASP Web Security Testing Guide</li><li><a href="https://github.com/OWASP/CheatSheetSeries/blob/43afc3e61edbd454d7ac72597a95602bd13d16f0/cheatsheets/JSON_Web_Token_Cheat_Sheet.md" rel="noreferrer">JSON Web Token Cheat Sheet</a>, OWASP Cheat Sheet Series</li></ul>
+</article>
+<h2>Findings that don't count</h2>
+<ul><li>F-3: RBAC-07, rejected: these fields are public</li></ul>
+<h2>Every test</h2>
+<div class="wide" role="region" aria-label="Every test" tabindex="0">
+<table>
+<thead><tr><th scope="col">Test</th><th scope="col">Ending</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+<tr><th scope="row">RBAC-01</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-02</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-03</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-04</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-05</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-06</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-07</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">RBAC-08</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-01</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-02</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-03</th><td>Blocked</td><td>nobody approved the delay tests in time</td></tr>
+<tr><th scope="row">SQLI-04</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-05</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-06</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">SQLI-07</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-01</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-02</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-03</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-04</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-05</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-06</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-07</th><td>Completed</td><td></td></tr>
+<tr><th scope="row">JWT-08</th><td>Not applicable, accepted by Sam Security</td><td>there is only one product</td></tr>
+</tbody>
+</table>
+</div>
+<h2>How the score was made</h2>
+<div class="wide" role="region" aria-label="Points of each area" tabindex="0">
+<table>
+<thead><tr><th scope="col">Area</th><th scope="col">Points</th></tr></thead>
+<tbody>
+<tr><th scope="row">Access control</th><td>28 of 40</td></tr>
+<tr><th scope="row">SQL injection</th><td>30 of 30</td></tr>
+<tr><th scope="row">Login tokens (JWT)</th><td>24 of 30</td></tr>
+</tbody>
+</table>
+</div>
+<p>Together that is 82 of 100. While a high problem is open, the score can't be higher than 69.</p>
+</main>
+</body>
+</html>

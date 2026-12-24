@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "score.html" as score with context %}
+{% block title %}Security report for {{ data.project|shown }}{% endblock %}
+{% block content %}
+<h1>Security report for {{ data.project|shown }}</h1>
+{% if not data.score %}
+<p>The report isn't available. No score has been calculated yet.</p>
+{% else %}
+{% set result = data.score.result %}
+{{ score.top(data) }}
+{% if data.deleted %}
+<p class="note">The agreed time for keeping details is over, so they were deleted. Only this summary is left.</p>
+{% else %}
+{% if data.plain_not_approved and data.findings %}
+<p class="note">The explanations in this report haven't been checked by a security reviewer yet. The severity and the points come from fixed rules.</p>
+{% endif %}
+<h2>What to fix first</h2>
+{% if data.top_fixes %}
+<ol>
+{% for one in data.top_fixes %}
+<li><a href="#{{ one.id }}">{{ one.plain.name }}</a> <span class="severity {{ one.severity }}">{{ one.severity }}</span><br>
+{{ one.plain.ask_for }}</li>
+{% endfor %}
+</ol>
+{% elif result.total is none %}
+<p>Complete the missing tests first. They are listed below.</p>
+{% else %}
+<p>No open problems were found.</p>
+{% endif %}
+{% endif %}
+
+<h2>What this score means</h2>
+<p><strong>100 means that no problems were found in the tested areas. It doesn't mean that the product can't be hacked.</strong> We ran a fixed list of tests about access, the database and sign-in. Other kinds of problems aren't covered.</p>
+{% if result.areas %}{{ score.parts(result) }}{% endif %}
+
+{% if not data.deleted %}
+{% if data.findings %}
+<h2>All open problems</h2>
+{% for one in data.findings %}
+<article id="{{ one.id }}">
+<h3>{{ one.plain.name }}</h3>
+<dl>
+  <dt>What could happen</dt><dd>{{ one.plain.could_happen }}</dd>
+  <dt>How serious it is</dt><dd><span class="severity {{ one.severity }}">{{ one.severity }}</span> {{ one.severity|meaning }} It takes {{ one.points }} points.{% if one.state == "proven" %} No person has reviewed it yet.{% endif %}{% if one.endpoints|length > 1 %} It was found in {{ one.endpoints|length }} places, but counts once.{% endif %}</dd>
+  <dt>Who should fix it</dt><dd>{{ one.plain.who }}</dd>
+  <dt>What to ask for</dt><dd>{{ one.plain.ask_for }}</dd>
+</dl>
+</article>
+{% endfor %}
+{% endif %}
+{% if data.not_tested %}
+<h2>What we don't know</h2>
+<p>These tests weren't completed. So we can't say whether the product has these problems:</p>
+<ul>
+{% for one in data.not_tested %}<li>{{ one.name }}? <small>({{ one.ending|shown }})</small></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if data.not_applicable %}
+<p>{{ data.not_applicable }} {{ "test doesn't" if data.not_applicable == 1 else "tests don't" }} apply to this product. A reviewer has agreed to that.</p>
+{% endif %}
+{% if not inline_style %}
+<h2>For the developers</h2>
+<p><a href="/projects/{{ data.project_id }}/technical">Technical details</a> have the affected addresses, the evidence and the steps to repeat each problem.</p>
+{% endif %}
+{% endif %}
+{% if not inline_style %}<p><a href="/projects/{{ data.project_id }}/report/download">Download this report</a></p>{% endif %}
+{% endif %}
+{% endblock %}

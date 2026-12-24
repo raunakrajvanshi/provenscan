@@ -1605,7 +1605,7 @@ wheels = [
 name = "provenscan"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["dev", "library", "model", "tester"]
+default-groups = ["dev", "library", "model", "site", "tester"]
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
@@ -1631,6 +1631,9 @@ library = [
 ]
 model = [
     { name = "anthropic" },
+]
+site = [
+    { name = "jinja2" },
 ]
 tester = [
     { name = "langchain" },
@@ -1662,6 +1665,7 @@ library = [
     { name = "sentence-transformers", specifier = ">=6" },
 ]
 model = [{ name = "anthropic", specifier = ">=2" }]
+site = [{ name = "jinja2", specifier = ">=3.1" }]
 tester = [
     { name = "langchain", specifier = ">=1.7" },
     { name = "langchain-anthropic", specifier = ">=1.9" },

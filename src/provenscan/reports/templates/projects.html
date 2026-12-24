@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<h1>Projects</h1>
+<p>In order of name. The scores aren't a ranking: every product has other data and other risks.</p>
+{% if mixed %}
+<p class="note"><strong>Not directly comparable:</strong> the scores on this page were made with different rules or tests.</p>
+{% endif %}
+{% if not projects %}
+<p>There is no project here that you may see.</p>
+{% else %}
+<div class="wide" role="region" aria-label="Projects" tabindex="0">
+<table>
+<thead><tr>
+  <th scope="col">Project</th><th scope="col">Score</th><th scope="col">Since the last check</th>
+  <th scope="col">Tests completed</th><th scope="col">Option</th><th scope="col">Permission</th>
+  <th scope="col">Rules and tests</th>
+</tr></thead>
+<tbody>
+{% for one in projects %}
+<tr>
+  <th scope="row">{% if one.project_id in open_to_viewer %}<a href="/projects/{{ one.project_id }}/report">{{ one.project|shown }}</a>{% else %}{{ one.project|shown }}{% endif %}</th>
+  <td>
+    {%- if one.total is not none %}<strong>{{ one.total }}</strong> of 100, {{ one.label }}{% if one.status == "draft" %} (draft){% endif %}
+    {%- else %}<strong>{{ one.status|capitalize }}</strong>{% endif -%}
+    {% if one.checked_at %}<br><small>{{ one.checked_at|day }}</small>{% endif %}
+  </td>
+  <td>{{ one|change }}</td>
+  <td>{% if one.checked_at %}{{ one.completed }} of {{ one.counted }}{% else %}Not available{% endif %}</td>
+  <td>{{ one.option|option }}</td>
+  <td>{{ (one.consent or "Not available")|capitalize }}</td>
+  <td>{% if one.rules_version %}Rules {{ one.rules_version }}, tests {{ one.tests_version or "unknown" }}{% else %}Not available{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

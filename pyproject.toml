@@ -34,9 +34,11 @@ model = ["anthropic>=2"]
 tester = ["langchain>=1.7", "langchain-anthropic>=1.9"]
 # Only where search runs. The gateway and the practice app never install these.
 library = ["numpy>=2", "sentence-transformers>=6"]
+# Only where the reports are shown.
+site = ["jinja2>=3.1"]
 
 [tool.uv]
-default-groups = ["dev", "library", "model", "tester"]
+default-groups = ["dev", "library", "model", "site", "tester"]
 
 [tool.ruff]
 line-length = 100

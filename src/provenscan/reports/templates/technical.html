@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "score.html" as score with context %}
+{% block title %}Technical details for {{ data.project|shown }}{% endblock %}
+{% block content %}
+<h1>Technical details for {{ data.project|shown }}</h1>
+{% if not data.score %}
+<p>The details aren't available. No score has been calculated yet.</p>
+{% else %}
+{% set result = data.score.result %}
+{{ score.top(data) }}
+<p class="note"><strong>Confidential.</strong> These details could help an attacker. Share them only with people who fix the problems.</p>
+{% if data.deleted %}
+<p class="note">The agreed time for keeping details is over, so they were deleted. Only this summary is left.</p>
+{% else %}
+<h2>Open problems</h2>
+{% for one in data.findings %}
+<article id="{{ one.id }}">
+<h3>{{ one.entry_id }}: {{ one.test.title if one.test else one.plain.name }}</h3>
+<p><span class="severity {{ one.severity }}">{{ one.severity }}</span> -{{ one.points }} points, {{ one.id }}, {{ one.state or "changed since the score" }}{% if one.reviewer %}, reviewed by {{ one.reviewer|shown }}{% endif %}{% if one.review %}: {{ one.review|shown }}{% endif %}</p>
+<h4>Affected addresses</h4>
+{% if one.endpoints %}<ul>{% for place in one.endpoints %}<li><code>{{ place|shown }}</code></li>{% endfor %}</ul>{% else %}<p>Not available.</p>{% endif %}
+{% if result.option == "product_docs_code" %}
+<h4>In the code</h4>
+{% if one.code %}<ul>{% for place in one.code %}<li><code>{{ place.file|shown }}:{{ place.line }}</code> at commit <code>{{ place.commit[:12] }}</code></li>{% endfor %}</ul>{% else %}<p>No place in the code was linked to this problem.</p>{% endif %}
+{% endif %}
+<h4>How to repeat it</h4>
+{% if one.test %}
+<p>{{ one.test.description }}</p>
+<ol>{% for step in one.test.safe_steps %}<li>{{ step }}</li>{% endfor %}</ol>
+<p><strong>It's proven if:</strong> {{ one.test.proof }}</p>
+<p><strong>Control:</strong> {{ one.test.control }}</p>
+{% else %}<p>Not available, because the text of this test isn't approved as it is now.</p>{% endif %}
+<h4>Evidence</h4>
+{% for proof in one.proofs %}
+<h5><code>{{ proof.endpoint|shown }}</code>: {{ proof.outcome }}</h5>
+<ul><li>Claim: {{ proof.claim|shown }}</li><li>Accounts: {{ proof.accounts|join(", ")|shown }}</li>{% if proof.reason %}<li>Last result: {{ proof.reason|shown }}</li>{% endif %}</ul>
+{% if proof.evidence %}
+{% set found = proof.evidence %}
+<p><small>{{ found.at|moment }}, product version {{ found.versions.product|shown }}, ProvenScan {{ found.versions.code[:12] }}, test library {{ found.versions.library }}. Passwords, tokens and personal data were removed.</small></p>
+<div class="wide" role="region" aria-label="Requests and replies for {{ proof.endpoint|shown }}" tabindex="0">
+<table>
+<thead><tr><th scope="col">Part</th><th scope="col">Request</th><th scope="col">Reply</th></tr></thead>
+<tbody>
+{% for one in found.exchanges %}
+<tr><th scope="row">{{ "Control" if one.part == "control" else "Proof" }}</th><td><code>{{ one.request|shown }}</code>{% if one.body %}<br><code>{{ one.body|shown }}</code>{% endif %}</td><td>{{ one.status }}<br><code>{{ one.reply|shown }}</code></td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if found.left_out %}<p>{{ found.left_out }} more requests aren't shown.</p>{% endif %}
+{% else %}<p>There is no evidence to show. Either there is none, or its agreed time is over.</p>{% endif %}
+{% else %}<p>Not available.</p>{% endfor %}
+<h4>How to fix it</h4>
+<p>{{ one.test.fix if one.test else one.plain.ask_for }}</p>
+{% if one.sources %}
+<h4>Sources</h4>
+<ul>{% for source in one.sources %}<li><a href="{{ source.url }}" rel="noreferrer">{{ source.title }}</a>, {{ source.publisher }}</li>{% endfor %}</ul>
+{% endif %}
+</article>
+{% else %}
+<p>No open problems were found.</p>
+{% endfor %}
+{% if result.leads %}
+<h2>Seen only in the code</h2>
+<p>These need a review. They weren't proven on the product, so they take no points.</p>
+<ul>{% for one in result.leads %}<li>{{ one.id }}: {{ one.entry_id }}, {{ one.severity }}</li>{% endfor %}</ul>
+{% endif %}
+{% if data.others %}
+<h2>Findings that don't count</h2>
+<ul>{% for one in data.others %}<li>{{ one.id }}: {{ one.entry_id }}, {{ one.state }}{% if one.reason %}: {{ one.reason|shown }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+<h2>Every test</h2>
+<div class="wide" role="region" aria-label="Every test" tabindex="0">
+<table>
+<thead><tr><th scope="col">Test</th><th scope="col">Ending</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+{% for one in data.tests %}
+<tr><th scope="row">{{ one.entry_id }}</th><td>{{ one.ending|shown|first_up }}</td><td>{{ one.reason|shown }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if result.waiting %}
+<h2>Why it isn't final</h2>
+<ul>{% for one in result.waiting %}<li>{{ one|shown }}</li>{% endfor %}</ul>
+{% endif %}
+{% if result.areas %}<h2>How the score was made</h2>
+{{ score.parts(result) }}{% endif %}
+{% endif %}
+{% if not inline_style %}<p><a href="/projects/{{ data.project_id }}/report">Report in plain language</a></p>
+<p><a href="/projects/{{ data.project_id }}/technical/download">Download these details</a></p>{% endif %}
+{% endif %}
+{% endblock %}

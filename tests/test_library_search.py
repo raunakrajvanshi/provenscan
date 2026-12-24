@@ -111,10 +111,11 @@ def test_another_search_model_cant_use_the_same_file(world: World) -> None:
         Store(world.path, other)
 
 
-def test_the_gateway_command_doesnt_load_the_search_packages() -> None:
+def test_the_gateway_command_doesnt_load_the_search_or_site_packages() -> None:
     code = (
         "import sys, provenscan.cli as c; c.main(['library', '--data', sys.argv[1], 'check']);"
-        "sys.exit(any(m in sys.modules for m in ('numpy', 'torch', 'sentence_transformers')))"
+        "slow = ('numpy', 'torch', 'sentence_transformers', 'jinja2');"
+        "sys.exit(any(m in sys.modules for m in slow))"
     )
     assert (
         subprocess.run([sys.executable, "-c", code, str(DATA)], capture_output=True).returncode == 0
