@@ -199,6 +199,24 @@ class ConsentService:
         with self._store.open() as history:
             return self._load(history, consent_id)
 
+    def records(self) -> list[ConsentRecord]:
+        """Every permission, oldest first."""
+        with self._store.open() as history:
+            return [self._load(history, name) for name in history.newest() if name != _POLICY]
+
+    def security_leads(self) -> tuple[str, ...]:
+        with self._store.open() as history:
+            return self._policy(history).security_leads
+
+    def ended(self, consent_id: str) -> datetime | None:
+        """When testing stopped being allowed, or None if it hasn't."""
+        with self._store.open() as history:
+            record = self._load(history, consent_id)
+            if record.state == "withdrawn":
+                [*_, last] = history.entries(consent_id)
+                return min(datetime.fromisoformat(last.at), record.details.ends_at)
+            return record.details.ends_at if record.details.ends_at <= self._clock() else None
+
     def history(self, consent_id: str) -> list[Entry]:
         with self._store.open() as history:
             return history.entries(consent_id)

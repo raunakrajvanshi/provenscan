@@ -136,7 +136,8 @@ class Session:
 
     def add_hold(self, hold: Hold) -> None:
         self._db.execute(
-            "INSERT INTO holds VALUES (?, ?, ?, ?, ?, ?, (SELECT count(*) FROM holds))",
+            "INSERT INTO holds VALUES (?, ?, ?, ?, ?, ?,"
+            " (SELECT coalesce(max(position), -1) + 1 FROM holds))",
             (hold.id, hold.run_id, hold.digest, hold.state, hold.since, json.dumps(hold.shown)),
         )
 
@@ -173,6 +174,23 @@ class Session:
         row = self._db.execute("SELECT body FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def forget(self, run_id: str, at: float, reason: str) -> int:
+        """Delete the saved replies and held requests of a run. The log says so, and stays whole."""
+        names = [e["evidence"] for e in self.entries()
+                 if e["event"] == "reply" and e.get("run") == run_id]  # fmt: skip
+        gone = sum(
+            self._db.execute("DELETE FROM evidence WHERE id = ?", (name,)).rowcount
+            for name in names
+        )
+        for table in ("holds", "sends"):
+            gone += self._db.execute(
+                f"DELETE FROM {table} WHERE run_id = ?",  # noqa: S608
+                (run_id,),
+            ).rowcount
+        if gone:
+            self.log(at, "forget", run=run_id, reason=reason, removed=gone)
+        return gone
+
     def log(self, at: float, event: str, **details: object) -> int:
         """Add an entry. A log that was cut short or altered at the end can't be continued."""
         last = self._db.execute("SELECT seq, seal FROM log ORDER BY seq DESC LIMIT 1").fetchone()
@@ -200,6 +218,7 @@ class Session:
     def verify(self) -> tuple[int, str]:
         """Check every entry and every piece of evidence. Return the count and the last seal."""
         previous, last = "", None
+        missing: dict[int, str] = {}
         for expected, (seq, text, sealed) in enumerate(
             self._db.execute("SELECT seq, entry, seal FROM log ORDER BY seq").fetchall(), 1
         ):
@@ -208,12 +227,22 @@ class Session:
                 raise LogError(f"the log was altered at entry {expected}")
             entry = json.loads(text)
             if entry["event"] == "reply" and not self._has(entry):
-                raise LogError(f"the evidence for entry {expected} is missing or altered")
+                missing[expected] = entry.get("run", "")
+            if entry["event"] == "forget":  # it covers only what came before it
+                missing = {n: run for n, run in missing.items()
+                           if run != entry["run"] or self._is_there(n)}  # fmt: skip
             previous, last = sealed, (seq, sealed)
         if last is None:
             raise LogError("the log is missing")
         self._check_head(last)
+        if missing:
+            raise LogError(f"the evidence for entry {min(missing)} is missing or altered")
         return last
+
+    def _is_there(self, seq: int) -> bool:
+        """Deleted evidence is fine after "forget". Evidence that is there but altered isn't."""
+        [text] = self._db.execute("SELECT entry FROM log WHERE seq = ?", (seq,)).fetchone()
+        return self.evidence(json.loads(text)["evidence"]) is not None
 
     def _has(self, entry: dict[str, Any]) -> bool:
         found = self._db.execute("SELECT body FROM evidence WHERE id = ?", (entry["evidence"],))
@@ -241,6 +270,7 @@ class Records:
     def open(self) -> Generator[Session]:
         with closing(sqlite3.connect(self._path, timeout=5, isolation_level=None)) as db:
             db.executescript(_SCHEMA)
+            db.execute("PRAGMA secure_delete = ON")
             db.execute("BEGIN IMMEDIATE")
             try:
                 yield Session(db, self._key)

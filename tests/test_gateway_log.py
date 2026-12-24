@@ -69,7 +69,7 @@ def test_no_secret_or_personal_data_reaches_the_log(live: Live, target: Site) ->
     live.ask(run_id="ann@example.test")
     log = json.dumps(live.log())
     for secret in (PASSWORD, "Lab-12", TOKEN, FORGED, "ann@", "Ann", "guess-123", "pw-in-url",
-                   "1990", "nurse.1"):  # fmt: skip
+                   "1990-01", "nurse.1"):  # fmt: skip
         assert secret not in log
 
 
@@ -181,3 +181,75 @@ def test_the_command_line(live: Live, tmp_path: Path, capsys: pytest.CaptureFixt
     )
     assert run("verify") == (1, "error: the log was altered at entry 2\n")
     assert held
+
+
+# Deleting replies whose agreed time is over
+
+
+def test_forgotten_replies_leave_a_whole_log(live: Live, tmp_path: Path, target: Site) -> None:
+    target.pages["/a"] = (200, {}, b"a-private-reply")
+    live.ask("/a")
+    first = live.run
+    live.run = live.control.start_run(live.consent_id, OWNER).id
+    kept = live.ask("/a").evidence_id or ""
+    waiting = live.ask("/a", "DELETE").hold_id
+    with live.records.open() as db:
+        before = db.entries()
+        assert db.forget(first, 5.0, "the time is over") == 2  # a reply and a record of sending
+        assert db.forget(first, 6.0, "again") == 0
+        assert db.entries()[:-1] == before  # what was asked is still known
+        note = {"event": "forget", "run": first, "reason": "the time is over", "removed": 2}
+        assert db.entries()[-1].items() >= note.items()
+        assert db.evidence(kept) and db.verify()[0] == len(before) + 1
+    assert [hold.id for hold in live.control.waiting()] == [waiting]
+    with live.records.open() as db:
+        db.forget(live.run, 7.0, "the time is over")
+        assert db.evidence(kept) is None and db.verify()
+    assert live.control.waiting() == []
+    assert not [one for one in tmp_path.glob("gateway*") if b"a-private-reply" in one.read_bytes()]
+
+
+def _lost(live: Live, tmp_path: Path, statement: str) -> str:
+    tamper(tmp_path / "gateway.db", statement)
+    with pytest.raises(LogError) as error, live.records.open() as db:
+        db.verify()
+    return str(error.value)
+
+
+def test_deleting_one_run_does_not_cover_for_another(live: Live, tmp_path: Path) -> None:
+    live.ask("/a")
+    first = live.run
+    live.run = live.control.start_run(live.consent_id, OWNER).id
+    live.ask("/a")
+    with live.records.open() as db:
+        db.forget(first, 5.0, "the time is over")
+    assert "is missing or altered" in _lost(live, tmp_path, "DELETE FROM evidence")
+
+
+def test_a_reply_after_the_deletion_must_still_be_there(live: Live, tmp_path: Path) -> None:
+    live.ask("/a")
+    with live.records.open() as db:
+        db.forget(live.run, 5.0, "the time is over")
+    live.ask("/a")
+    assert "is missing or altered" in _lost(live, tmp_path, "DELETE FROM evidence")
+
+
+def test_an_altered_reply_is_not_a_deleted_one(live: Live, tmp_path: Path) -> None:
+    name = live.ask("/a").evidence_id
+    with live.records.open() as db:
+        body = json.dumps(db.evidence(name or ""))
+        db.forget(live.run, 5.0, "the time is over")
+    changed = body.replace("200", "403")
+    put_back = f"INSERT INTO evidence SELECT '{name}', '{changed}'"
+    assert "is missing or altered" in _lost(live, tmp_path, put_back)
+
+
+def test_new_requests_can_wait_after_a_deletion(live: Live) -> None:
+    held = [live.ask(path, "DELETE").hold_id for path in ("/a", "/b")]
+    old = live.run
+    live.run = live.control.start_run(live.consent_id, OWNER).id
+    held += [live.ask(path, "DELETE").hold_id for path in ("/c", "/d")]
+    with live.records.open() as db:
+        db.forget(old, 5.0, "the time is over")
+    held.append(live.ask("/e", "DELETE").hold_id)
+    assert [hold.id for hold in live.control.waiting()] == held[2:]

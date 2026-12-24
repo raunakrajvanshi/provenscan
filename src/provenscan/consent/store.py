@@ -3,14 +3,17 @@
 The history is the only copy of a permission: its current state is simply its newest entry. Each
 entry is sealed with a secret key and linked to the one before, so changing, adding or removing an
 entry without the key is detected.
+
+Details can still be deleted when their agreed time is over. Then the history is sealed again
+without them, and a new entry says how much was removed.
 """
 
 import hmac
 import json
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -24,11 +27,14 @@ CREATE TABLE IF NOT EXISTS history (
     action TEXT NOT NULL, reason TEXT NOT NULL, body TEXT NOT NULL, seal TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS head (
     id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, seal TEXT NOT NULL);
-CREATE TRIGGER IF NOT EXISTS history_no_update BEFORE UPDATE ON history
-    BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
-CREATE TRIGGER IF NOT EXISTS history_no_delete BEFORE DELETE ON history
-    BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
 """
+_TRIGGERS = [
+    f"CREATE TRIGGER IF NOT EXISTS history_no_{what} BEFORE {what} ON history"
+    " BEGIN SELECT RAISE(ABORT, 'history is append-only'); END"
+    for what in ("update", "delete")
+]
+DELETED = "(deleted)"
+"""The record that says what was deleted, and when. It has no details."""
 
 
 class TamperedError(ConsentError):
@@ -82,14 +88,45 @@ class History:
         """The current state of every record, oldest record first."""
         found: dict[str, Entry] = {}
         for entry in self._entries:
-            found[entry.record_id] = entry
+            if entry.record_id != DELETED:
+                found[entry.record_id] = entry
         return found
 
     def append(
         self, record_id: str, at: datetime, by: str, action: str, reason: str, body: dict[str, Any]
     ) -> None:
-        seq, text = len(self._entries) + 1, json.dumps(body, sort_keys=True)
-        fields = (seq, record_id, at.isoformat(), by, action, reason)
+        self._append(Entry(0, record_id, at.isoformat(), by, action, reason, body))
+
+    def rewrite(
+        self, change: Callable[[Entry], dict[str, Any] | None], at: datetime, by: str, reason: str
+    ) -> int:
+        """Shorten entries, or delete them where `change` gives None. Return how many that were.
+
+        Only for details whose agreed time is over. Everything else is copied word for word."""
+        before, removed = self._entries, 0
+        kept: list[Entry] = []
+        for entry in before:
+            body = entry.body if entry.record_id == DELETED else change(entry)
+            removed += body != entry.body
+            if body is not None:
+                kept.append(replace(entry, body=body))
+        if not removed:
+            return 0
+        for what in ("update", "delete"):
+            self._db.execute(f"DROP TRIGGER history_no_{what}")
+        self._db.execute("DELETE FROM history")
+        self._db.execute("DELETE FROM head")
+        self._entries, self._last_seal = [], ""
+        for entry in kept:
+            self._append(entry)
+        for trigger in _TRIGGERS:
+            self._db.execute(trigger)
+        self.append(DELETED, at, by, "delete", reason, {"entries": removed})
+        return removed
+
+    def _append(self, entry: Entry) -> None:
+        seq, text = len(self._entries) + 1, json.dumps(entry.body, sort_keys=True)
+        fields = (seq, entry.record_id, entry.at, entry.by, entry.action, entry.reason)
         self._last_seal = self._seal("entry", *fields, text, self._last_seal)
         self._db.execute(
             "INSERT INTO history VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*fields, text, self._last_seal)
@@ -116,6 +153,9 @@ class Store:
         """Lock the history, check it, and save the changes only if nothing goes wrong."""
         with closing(sqlite3.connect(self._path, timeout=5, isolation_level=None)) as db:
             db.executescript(_SCHEMA)
+            db.execute("PRAGMA secure_delete = ON")  # overwrite what is deleted
+            for trigger in _TRIGGERS:
+                db.execute(trigger)
             db.execute("BEGIN IMMEDIATE")
             try:
                 yield History(db, self._key, self._about)

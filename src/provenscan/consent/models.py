@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 Option = Literal["product_docs", "product_docs_code"]
 Area = Literal["rbac", "sqli", "jwt"]
 MAX_DAYS = 30
+KEEP_DAYS = 30
 _HOST = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:]+\]")
 _ODD_PATH = re.compile(r"[*?#%;\\\s]|//|(^|/)\.{1,2}(/|$)")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
@@ -64,7 +65,9 @@ class CodeScope(_Strict):
 
 
 class ConsentDetails(_Strict):
-    """Every field must be stated. `off_limits` may be an empty list, but not left out."""
+    """Every field must be stated, except `code_scope` and `keep_details_days`.
+
+    `off_limits` may be an empty list, but not left out."""
 
     project: str = Field(min_length=1)
     owner: str = Field(min_length=1)
@@ -77,6 +80,8 @@ class ConsentDetails(_Strict):
     starts_at: AwareDatetime
     ends_at: AwareDatetime
     code_scope: CodeScope | None = None
+    keep_details_days: int = Field(default=KEEP_DAYS, ge=1, le=365)
+    """After the end or a withdrawal, evidence is kept for this long. Then it's deleted."""
 
     @model_validator(mode="after")
     def _consistent(self) -> "ConsentDetails":

@@ -2,10 +2,11 @@ import sqlite3
 import stat
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from provenscan.consent.store import Store, TamperedError
+from provenscan.consent.store import DELETED, Entry, Store, TamperedError
 from tests.consent_samples import START
 
 
@@ -78,3 +79,62 @@ def test_a_failed_change_saves_nothing(path: Path) -> None:
 
 def test_only_this_user_can_read_the_key(path: Path) -> None:
     assert stat.S_IMODE(path.with_suffix(".key").stat().st_mode) == 0o600
+
+
+# Deleting details whose agreed time is over
+
+
+def _without_the_middle(entry: Entry) -> dict[str, Any] | None:
+    if entry.record_id == "C-2":
+        return None
+    return {"state": "short"} if entry.action == "step 1" else entry.body
+
+
+def test_a_rewritten_history_is_whole_and_says_what_was_removed(path: Path) -> None:
+    with Store(path).open() as history:
+        before = history.entries("C-1")
+        assert history.rewrite(_without_the_middle, START, "code", "time is over") == 2
+    with Store(path).open() as history:
+        after = history.entries("C-1")
+        assert (after[0], after[2]) == (before[0], before[2])
+        assert after[1].body == {"state": "short"} and after[1].action == "step 1"
+        assert history.latest("C-2") is None
+        assert list(history.newest()) == ["C-1"]  # what was deleted isn't a record like the others
+        [note] = history.entries(DELETED)
+        assert (note.by, note.reason, note.body) == ("code", "time is over", {"entries": 2})
+        history.append("C-3", START, "Olive", "create", "why", {})
+        assert history.rewrite(_without_the_middle, START, "code", "again") == 0
+        assert len(history.entries(DELETED)) == 1
+
+
+def test_deleted_details_are_gone_from_the_file(tmp_path: Path) -> None:
+    file = tmp_path / "findings.db"
+    with Store(file).open() as history:
+        history.append("E-1", START, "code", "keep", "why", {"reply": "a-very-private-reply" * 50})
+        history.append("E-2", START, "code", "keep", "why", {})
+    assert b"a-very-private-reply" in file.read_bytes()
+    with Store(file).open() as history:
+        history.rewrite(lambda one: None if one.record_id == "E-1" else one.body, START, "x", "y")
+    left = [one for one in tmp_path.iterdir() if b"a-very-private-reply" in one.read_bytes()]
+    assert not left
+
+
+@pytest.mark.parametrize("statement", ["UPDATE history SET by = 'x'", "DELETE FROM history"])
+def test_a_rewritten_history_is_protected_again(path: Path, statement: str) -> None:
+    with Store(path).open() as history:
+        history.rewrite(_without_the_middle, START, "code", "time is over")
+    with closing(sqlite3.connect(path)) as db, pytest.raises(sqlite3.Error, match="append-only"):
+        db.execute(statement)
+    tamper(path, "DELETE FROM history WHERE record_id = '(deleted)'")
+    with pytest.raises(TamperedError), Store(path).open():
+        pass
+
+
+def test_a_rewrite_that_fails_changes_nothing(path: Path) -> None:
+    with pytest.raises(RuntimeError), Store(path).open() as history:
+        history.rewrite(_without_the_middle, START, "code", "time is over")
+        raise RuntimeError
+    with Store(path).open() as history:
+        assert history.latest("C-2") and not history.entries(DELETED)
+    with closing(sqlite3.connect(path)) as db, pytest.raises(sqlite3.Error, match="append-only"):
+        db.execute("DELETE FROM history")

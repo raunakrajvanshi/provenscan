@@ -18,6 +18,7 @@ from provenscan.library.catalogue import ENTRY_IDS, approve
 from provenscan.scoring.rules import Rules, read_rules
 from provenscan.scoring.score import ScoreError
 from provenscan.scoring.service import SavedScore, ScoreService
+from provenscan.versions import tests_version as version_of
 from tests import library_world
 from tests.clinic_world import ClinicWorld
 from tests.consent_samples import START
@@ -199,6 +200,17 @@ def test_nothing_is_kept_twice(office: Office) -> None:
     assert office.service().history("other") == []
 
 
+def test_a_summary_does_not_say_what_was_found(office: Office) -> None:
+    lead = found("critical", name="L-1", state="unproven", code_only=True)
+    office.service(not_approved="x").make("clinic", "R-1", "product_docs_code", [lead])
+    office.run("R-2")
+    other = office.make("R-2")
+    assert office.service().forget({"R-1"}) == 1 and office.service().forget({"R-1"}) == 0
+    first, second = office.service().history("clinic")
+    assert first.trimmed and first.result.total == 100 and second == other
+    assert first.result.leads == first.result.waiting == first.result.deductions == ()
+
+
 def test_a_changed_score_is_noticed(office: Office) -> None:
     office.make()
     with sqlite3.connect(office.folder / "scores.db") as db:
@@ -255,6 +267,13 @@ def test_a_score_can_be_made_and_read(run: str, capsys: pytest.CaptureFixture[st
     assert main(["score", "show", PROJECT]) == 0 and capsys.readouterr().out == made
     assert main(["score", "history", PROJECT]) == 0
     assert "39 out of 100, Stop and fix (draft), rules version 1" in capsys.readouterr().out
+
+
+def test_a_score_keeps_the_version_of_the_tests(run: str, tmp_path: Path) -> None:
+    assert main(["score", "make", run]) == 0
+    with Store(tmp_path / "scores.db", about="scores").open() as history:
+        [entry] = history.entries(PROJECT)
+    assert entry.body["tests_version"] == version_of(tmp_path)
 
 
 def test_a_final_score_needs_approved_rules_too(

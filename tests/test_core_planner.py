@@ -124,3 +124,19 @@ def test_a_reviewer_decides_on_the_command_line(
     assert "accepted by Sam Security" in capsys.readouterr().out
     assert main(["agent", "review", "R-1", "JWT-01", "--accept", *words]) == 1
     assert main(["agent", "jobs", "R-9"]) == 1
+
+
+def test_a_forgotten_run_leaves_nothing_behind(tmp_path: Path) -> None:
+    path = tmp_path / "runs.db"
+    ledger = Ledger(path)
+    for run in ("R-1", "R-2"):
+        ledger.start(run, ["RBAC-01"], "x")
+        ledger.finish(run, "RBAC-01", "completed", f"private-{run}")
+        ledger.add_check(run, "RBAC-01", "case", f'{{"reply": "private-{run}"}}')
+        ledger.add_leftover(run, "RBAC-01", f"private-{run}")
+    assert ledger.forget("R-1") == 4 and ledger.forget("R-1") == 0
+    assert (ledger.jobs("R-1"), ledger.checks("R-1"), ledger.leftovers("R-1")) == ([], [], [])
+    assert ledger.jobs("R-2") and ledger.checks("R-2") and ledger.leftovers("R-2")
+    kept = path.read_bytes()
+    assert b"private-R-1" not in kept and b"private-R-2" in kept
+    assert ledger.start("R-1", ["RBAC-01"], "x")

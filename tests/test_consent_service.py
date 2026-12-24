@@ -148,3 +148,28 @@ def test_withdrawal_reaches_a_watcher_within_five_seconds(world: World) -> None:
     thread.join(timeout=5)
     assert time.monotonic() - start < 5
     assert [decision.state for decision in seen] == ["withdrawn"]
+
+
+# When details must be deleted
+
+
+def test_every_permission_can_be_listed(world: World) -> None:
+    first = world.active()
+    second = world.service.create(request(2), OWNER).id
+    assert [one.id for one in world.service.records()] == [first, second]
+    world.service.set_policy(LEAD, "a second lead", add_lead=OTHER_LEAD)
+    assert set(world.service.security_leads()) == {LEAD, OTHER_LEAD}
+    assert len(world.service.records()) == 2
+
+
+def test_the_end_is_the_agreed_one_or_the_withdrawal(world: World) -> None:
+    first, second = world.active(), world.active()
+    end = START + timedelta(days=7)
+    assert world.service.ended(first) is None
+    world.now += timedelta(hours=1)
+    world.service.withdraw(first, OWNER, "enough")
+    assert world.service.ended(first) == world.now and world.service.ended(second) is None
+    world.now = end - timedelta(seconds=1)
+    assert world.service.ended(second) is None
+    world.now = end
+    assert world.service.ended(second) == end

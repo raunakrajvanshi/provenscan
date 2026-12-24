@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Callable, Collection, Iterable
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel
 
@@ -12,6 +12,7 @@ from provenscan.core.planner import CandidateFinding, Job, Ledger
 from provenscan.core.runner import RunJob
 from provenscan.findings.models import (
     SEVERITIES,
+    CodePlace,
     Evidence,
     Finding,
     FindingError,
@@ -280,6 +281,7 @@ class FindingsService:
                 "reviewed": tuple(dict.fromkeys((*one.reviewed, *two.reviewed))),
                 "design_risk": one.design_risk or two.design_risk,
                 "rated": one.rated and two.rated,
+                "code": tuple(dict.fromkeys((*one.code, *two.code))),
             })  # fmt: skip
             gone = two.model_copy(update={"state": "merged", "into": one.id})
             self._save(history, gone, by, "merge", reason)
@@ -307,6 +309,30 @@ class FindingsService:
                 history, finding.model_copy(update={"proofs": stay}), by, f"split {new.id}", reason
             )
             return self._save(history, new, by, f"split from {finding.id}", reason)
+
+    def link_code(self, finding_id: str, places: Iterable[CodePlace], by: str) -> Finding:
+        """Say where a proven problem is in the code. Module 13 finds these places."""
+        with self._store.open() as history:
+            finding = self._find(history, finding_id)
+            if finding.state not in ("proven", "confirmed"):
+                raise FindingError(f"{finding_id} is {finding.state}, so no code can be linked")
+            code = tuple(dict.fromkeys((*finding.code, *places)))
+            return self._save(history, finding.model_copy(update={"code": code}), by, "link code",
+                              ", ".join(f"{one.file}:{one.line}" for one in code))  # fmt: skip
+
+    # When the agreed time is over
+
+    def forget(self, runs: Collection[str], project: str = "") -> int:
+        """Delete the evidence and decisions of these runs, and with `project` also its findings."""
+
+        def change(entry: Entry) -> dict[str, Any] | None:
+            kind, body = entry.record_id[:2], entry.body
+            if kind in ("E-", "T-"):
+                return None if body["run_id"] in runs else body
+            return None if project and body["project"] == project else body
+
+        with self._store.open() as history:
+            return history.rewrite(change, self._clock(), "code", "the agreed time is over")
 
     # Tests that don't apply, and the draft
 

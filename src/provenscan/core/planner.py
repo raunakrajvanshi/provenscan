@@ -106,6 +106,7 @@ class Ledger:
         self._db = sqlite3.connect(path or ":memory:", isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(_SCHEMA)
+        self._db.execute("PRAGMA secure_delete = ON")
 
     def start(self, run_id: str, entries: Sequence[str], tester: str) -> bool:
         """Create one job for each test. Return False if this run was started before."""
@@ -207,6 +208,21 @@ class Ledger:
             " WHERE run_id = ? AND entry_id = ? AND what = ?)",
             (run_id, entry_id, what),
         )
+
+    def forget(self, run_id: str) -> int:
+        """Delete everything about a run, once its agreed time is over."""
+        with self._db:
+            self._db.execute("BEGIN")
+            return sum(
+                self._db.execute(
+                    f"DELETE FROM {table} WHERE {name} = ?",  # noqa: S608
+                    (run_id,),
+                ).rowcount
+                for table, name in (
+                    ("candidates", "run_id"), ("checks", "run_id"), ("leftovers", "run_id"),
+                    ("jobs", "run_id"), ("runs", "id"),
+                )
+            )  # fmt: skip
 
     def leftovers(self, run_id: str) -> list[str]:
         """What tests changed in the product and couldn't put back."""

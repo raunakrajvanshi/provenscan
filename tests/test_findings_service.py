@@ -15,7 +15,7 @@ from provenscan.consent.store import Store, TamperedError
 from provenscan.core.planner import CandidateFinding, Ledger, RunError
 from provenscan.core.recipe import ProofRecipe
 from provenscan.core.runner import RunJob, TesterPack
-from provenscan.findings.models import Finding, FindingError, cause_of
+from provenscan.findings.models import CodePlace, Finding, FindingError, cause_of
 from provenscan.findings.replay import Replay
 from provenscan.findings.service import FindingsService
 from tests import library_world
@@ -248,6 +248,15 @@ def test_merging_and_splitting(office: Office) -> None:
     assert len(service.get(new.id).proofs) == 2
 
 
+def test_a_merge_keeps_the_places_in_the_code(office: Office) -> None:
+    office.collect(claim(), claim(LIST))
+    one, two = office.prove()
+    first, second = (CodePlace(file="src/a.py", line=n, commit="a" * 40) for n in (3, 9))
+    office.service.link_code(one.id, [first], "code")
+    office.service.link_code(two.id, [first, second], "code")
+    assert office.service.merge(one.id, two.id, REVIEWER, "why").code == (first, second)
+
+
 def test_what_cannot_be_merged_or_split(office: Office) -> None:
     office.collect(claim(), claim(LIST), claim("GET /me", "JWT-07"))
     office.collect(claim(), run="R-9", project="q")
@@ -264,6 +273,14 @@ def test_what_cannot_be_merged_or_split(office: Office) -> None:
         service.split(one.id, [NOTE], REVIEWER, "why")
     with pytest.raises(FindingError, match="doesn't have"):
         service.split(one.id, ["GET /else"], REVIEWER, "why")
+
+
+def test_forgetting_one_project_keeps_the_others(office: Office) -> None:
+    office.collect(claim())
+    office.collect(claim(), run="R-9", project="q")
+    [other] = office.service.findings("q")
+    assert office.service.forget({"R-1"}, "p") > 0
+    assert office.service.findings("p") == [] and office.service.findings("q") == [other]
 
 
 # Retests and later runs

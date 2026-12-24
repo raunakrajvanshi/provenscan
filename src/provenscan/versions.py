@@ -18,6 +18,16 @@ def code_version(root: Path = ROOT) -> str:
     return (commit + (" with changes" if git("status", "--porcelain") else "")) or "unknown"
 
 
+def tests_version(data: Path = ROOT / "library_data") -> str:
+    """Changes with any test or its input, but not with an approval. For comparing scores."""
+    weak = Path(__file__).parent / "gateway/weak_secrets.yaml"
+    digest = hashlib.sha256()
+    for path in [*sorted(data.glob("catalogue/*.yaml")), data / "sql_templates.yaml", weak]:
+        if path.exists():
+            digest.update(f"{path.name}\0".encode() + path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
 def library_version(data: Path = ROOT / "library_data") -> str:
     """Changes with any test, approval or outside source."""
     digest = hashlib.sha256()

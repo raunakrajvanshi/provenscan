@@ -16,6 +16,7 @@ from provenscan.runners import ready
 from provenscan.scoring.rules import read_rules
 from provenscan.scoring.score import ScoreError, ScoreResult
 from provenscan.scoring.service import SavedScore, ScoreService
+from provenscan.versions import tests_version
 
 
 def add(modules: Any) -> None:  # noqa: ANN401
@@ -36,6 +37,7 @@ def office() -> ScoreService:
         Store(ready.data() / "scores.db", about="scores"), desk(),
         Ledger(runs if runs.exists() else None), rules,
         why_not(rules, read_approvals(ready.library() / APPROVALS)),
+        tests_version(ready.library()),
     )  # fmt: skip
 
 

@@ -12,6 +12,7 @@ def test_complete_requests_are_accepted(option: int) -> None:
     details = parse_details(request(option))
     assert details.project == "Clinic booking app"
     assert (details.code_scope is not None) == (option == 2)
+    assert details.keep_details_days == 30
 
 
 @pytest.mark.parametrize("field", sorted(request()))
@@ -38,6 +39,8 @@ def test_all_problems_are_named_at_once() -> None:
         ({"areas": ["ssrf"]}, "areas"),
         ({"surprise": 1}, "surprise"),
         ({"starts_at": "2031-03-03T09:00:00"}, "timezone"),
+        ({"keep_details_days": 0}, "keep_details_days"),
+        ({"keep_details_days": 366}, "keep_details_days"),
     ],
 )
 def test_option_rules_and_unknown_values(changes: dict[str, Any], message: str) -> None:

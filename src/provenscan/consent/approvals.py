@@ -19,13 +19,13 @@ class Approval(BaseModel):
     reference: str | None = None
 
 
+def plain_name(name: str) -> str:
+    """The same text for every way of writing a name: capitals, spacing, look-alike encodings."""
+    return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+
+
 def same_person(first: str, second: str) -> bool:
-    """Compare names without being fooled by capitals, spacing or look-alike encodings."""
-
-    def plain(name: str) -> str:
-        return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
-
-    return plain(first) == plain(second)
+    return plain_name(first) == plain_name(second)
 
 
 def required(details: ConsentDetails) -> set[ApprovalKind]:

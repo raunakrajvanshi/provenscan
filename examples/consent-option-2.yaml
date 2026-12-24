@@ -19,3 +19,4 @@ code_scope:
   repository: git@example.test:practice/booking-app.git
   commit: "0123456789abcdef0123456789abcdef01234567"   # full commit ID, not a branch
   folders: [src]
+keep_details_days: 30        # after the end, evidence is deleted. The score summary stays

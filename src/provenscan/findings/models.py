@@ -3,7 +3,7 @@
 import re
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from provenscan.core.recipe import ProofRecipe
 
@@ -81,6 +81,14 @@ class Proof(_Strict):
         return (self.recipe.finds, self.recipe.case) if self.recipe else ("AI", self.endpoint)
 
 
+class CodePlace(_Strict):
+    """Where a problem is in the code that Option 2 may read."""
+
+    file: str = Field(min_length=1)
+    line: int = Field(ge=1)
+    commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+
+
 class Finding(_Strict):
     id: str
     project: str
@@ -101,6 +109,8 @@ class Finding(_Strict):
     """Has a reviewer set the severity?"""
     into: str = ""
     """The finding that this one was merged into."""
+    code: tuple[CodePlace, ...] = ()
+    """The code inspection fills this in. It never changes the state or the score."""
 
     @model_validator(mode="after")
     def _is_possible(self) -> "Finding":
