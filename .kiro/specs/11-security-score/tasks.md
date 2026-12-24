@@ -7,6 +7,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.1, 4.1_
   - [ ] 1.2 Review the rules with the security lead
     - _Requirements: 1.1, 1.2, 2.1, 2.2_
+    - Written and tested. Waiting for the security lead: `provenscan library show SCORE-RULES`, then `provenscan library approve SCORE-RULES --by "Name"`. Until then, no score is final.
 
 - [x] 2. Implement the calculation
   - [x] 2.1 Add area points, deductions and grouped findings

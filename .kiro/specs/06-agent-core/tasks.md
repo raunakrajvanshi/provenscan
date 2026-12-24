@@ -37,3 +37,4 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 2.4_
   - [ ] 5.3 Run one real job per area on a development app
     - _Requirements: 4.2_
+    - The check is written (`uv run python deploy/checks/agent.py --real`). Waiting for the approvals of 04, 08 and 09, and for access to the AI provider (`provenscan agent ready` lists what is missing).

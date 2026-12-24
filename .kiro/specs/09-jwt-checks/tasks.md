@@ -21,6 +21,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
   - [ ] 3.2 Implement JWT-04 with an approved word list and secret redaction
     - _Requirements: 2.1, 2.3_
+    - Written and tested. Waiting for a security reviewer: `provenscan library show WEAK-SECRETS`, then `provenscan library approve WEAK-SECRETS --by "Name"`. Until then, JWT-04 doesn't run.
   - [x] 3.3 Implement JWT-06, 07 and 08, including the design-risk result
     - _Requirements: 3.1, 3.2_
 

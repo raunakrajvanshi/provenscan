@@ -15,6 +15,7 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
     - _Requirements: 1.1, 2.2_
   - [ ] 1.6 Have a security reviewer approve all 23 entries
     - _Requirements: 1.3_
+    - All 23 are written. Waiting for a security reviewer: `provenscan library show RBAC-01`, then `provenscan library approve RBAC-01 --by "Name"`, and so on for each. Until then, no real test uses them.
 
 - [x] 2. Build exact lookup
   - [x] 2.1 Implement `get` with version and approval checks

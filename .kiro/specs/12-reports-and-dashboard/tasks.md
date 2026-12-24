@@ -29,3 +29,4 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
 - [ ] 5. Test with a reader
   - [ ] 5.1 Ask a non-technical person to name the top fix and explain the score
     - _Requirements: 1.1, 1.2_
+    - The reports are ready. Waiting for a reader who isn't technical, for about ten minutes. The reports' README says how.
