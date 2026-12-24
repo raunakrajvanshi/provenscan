@@ -34,6 +34,6 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 4.2 Mark the rest "needs review"
     - _Requirements: 4.4_
 
-- [ ] 5. Measure
-  - [ ] 5.1 Compare Options 1 and 2 on the same apps
+- [x] 5. Measure
+  - [x] 5.1 Compare Options 1 and 2 on the same apps
     - _Requirements: 5.1_

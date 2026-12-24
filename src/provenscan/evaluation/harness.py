@@ -4,7 +4,7 @@ import asyncio
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,7 +14,7 @@ from typing import Any, Protocol
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from practice_app.app.flaws import ENTRY_IDS
-from provenscan.core.runner import AgentRunner, RunJob, RunnerInfo, RunResult
+from provenscan.core.runner import AgentRunner, CodeReader, RunJob, RunnerInfo, RunResult
 from provenscan.evaluation.apps import EvaluationError, KnownApp, SetName, app_version
 from provenscan.evaluation.matching import match
 from provenscan.evaluation.metrics import Metrics, RunRecord, measure
@@ -58,6 +58,10 @@ class Bench(Protocol):
     ) -> None: ...  # fmt: skip
 
     def open(self, app: KnownApp) -> AbstractContextManager[Session]: ...
+
+
+OpenCode = Callable[[KnownApp, str], AbstractContextManager[CodeReader]]
+"""Opens the approved code of an app for one run, as Option 2 does."""
 
 
 class Versions(BaseModel):
@@ -135,7 +139,7 @@ def expected_tokens(info: RunnerInfo, runs: int, earlier: Iterable[Evaluation] =
 
 async def _one_run(
     runner: AgentRunner, session: Session, app: KnownApp, run_id: str, bench: Bench, *,
-    private: bool, minutes: float,
+    private: bool, minutes: float, code: OpenCode | None = None,
 ) -> tuple[RunResult, str]:  # fmt: skip
     """A fault in the tester is a failed run. A fault in the exam ends the exam, even if the
     tester hides it, because it could look like a missed problem."""
@@ -148,13 +152,15 @@ async def _one_run(
             faults.append(error)
             raise
 
-    job = RunJob(
-        run_id=run_id, app=app.code, base_url=bench.base_url, pack=app.pack, entries=ENTRY_IDS,
-        ask=ask, private=private, off_limits=bench.off_limits,
-    )  # fmt: skip
     result, error = RunResult(), ""
     try:
-        result = RunResult.model_validate(await asyncio.wait_for(runner.run(job), minutes * 60))
+        with code(app, run_id) if code else nullcontext() as reader:
+            job = RunJob(
+                run_id=run_id, app=app.code, base_url=bench.base_url, pack=app.pack,
+                entries=ENTRY_IDS, ask=ask, private=private, off_limits=bench.off_limits,
+                code=reader,
+            )  # fmt: skip
+            result = RunResult.model_validate(await asyncio.wait_for(runner.run(job), minutes * 60))
     except TimeoutError:
         error = f"stopped after {minutes:g} minutes, or timed out by itself"
     except Exception as fault:
@@ -172,8 +178,9 @@ async def evaluate(
     confirm: Callable[[Plan], bool],
     minutes: float = MOST_MINUTES,
     say: Callable[[str], None] = print,
+    code: OpenCode | None = None,
 ) -> Evaluation:
-    """Test every app several times, each time from a clean start."""
+    """Test every app several times, each time from a clean start. With `code`, as Option 2."""
     if not plan.apps:
         raise EvaluationError("there is nothing to run")
     if plan.repeats < LEAST_REPEATS:
@@ -194,7 +201,7 @@ async def evaluate(
                     try:
                         result, error = await _one_run(
                             runner, session, app, run_id, bench,
-                            private=plan.set_name == "holdout", minutes=minutes,
+                            private=plan.set_name == "holdout", minutes=minutes, code=code,
                         )  # fmt: skip
                     finally:
                         outside = session.close(run_id)

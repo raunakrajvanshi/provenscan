@@ -7,7 +7,7 @@ from provenscan.evaluation.harness import Evaluation, Versions
 from provenscan.evaluation.metrics import AREA_NAMES, AREAS, Count, Metrics, RunRecord, Spread
 
 
-def _table(header: str, rows: Iterable[Sequence[object]]) -> list[str]:
+def table(header: str, rows: Iterable[Sequence[object]]) -> list[str]:
     lines = [header, "|".join(["", *["---"] * (header.count("|") - 1), ""])]
     return lines + [f"| {' | '.join(map(str, row))} |" for row in rows]
 
@@ -22,7 +22,7 @@ def _range(spread: Spread | None) -> str:
 
 def _versions(versions: Versions) -> list[str]:
     runner = versions.runner
-    return _table(
+    return table(
         "| Version of | Value |",
         [
             ("Tester", runner.name), ("Model", runner.model), ("Prompt", runner.prompt),
@@ -41,10 +41,10 @@ def totals(metrics: Metrics) -> list[str]:
     ):
         rows.append((name, tally.found, _range(found), tally.real, _range(real)))
     return [
-        *_table("| Area | Planted problems found | By round | Reports that were real | By round |",
+        *table("| Area | Planted problems found | By round | Reports that were real | By round |",
                 rows),
         "",
-        *_table("| Measure | Result |", [
+        *table("| Measure | Result |", [
             ("Runs", f"{metrics.runs}, of which {metrics.failed_runs} failed"),
             ("Proofs that worked again", metrics.proofs),
             ("Planned tests completed", metrics.coverage),
@@ -90,7 +90,7 @@ def describe(evaluation: Evaluation) -> str:
         f"{len(metrics.repeats)} rounds, started {evaluation.started:%Y-%m-%d %H:%M} UTC.", "",
         *_versions(evaluation.versions), "", "## Result", "", *totals(metrics), "",
         "## Each app", "",
-        *_table("| App | Version | Missed | False alarms | Failed runs |",
+        *table("| App | Version | Missed | False alarms | Failed runs |",
                 [[_cell(value) for value in row] for row in rows]),
     ]  # fmt: skip
     return "\n".join(lines) + "\n"
