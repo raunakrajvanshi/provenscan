@@ -30,6 +30,6 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 4.3 Show that a deliberately bad bundle is rejected
     - _Requirements: 3.2_
 
-- [ ] 5. Show the result
-  - [ ] 5.1 Compare with and without learning, and publish either outcome
+- [x] 5. Show the result
+  - [x] 5.1 Compare with and without learning, and publish either outcome
     - _Requirements: 5.1, 5.2_
