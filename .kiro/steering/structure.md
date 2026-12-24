@@ -1,6 +1,6 @@
 # Structure
 
-Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
+Planned folders. So far `practice_app/`, `src/provenscan/consent/`, `src/provenscan/gateway/`, `src/provenscan/library/`, `src/provenscan/evaluation/`, `src/provenscan/core/`, `src/provenscan/runners/`, `src/provenscan/checks/rbac/`, `src/provenscan/checks/sqli/`, `src/provenscan/checks/jwt/`, `src/provenscan/findings/`, `library_data/`, `deploy/`, `examples/`, `reports/` and `tests/` exist.
 
 ```
 provenscan/
@@ -9,7 +9,8 @@ provenscan/
   practice_app/           01
   src/provenscan/
     cli.py                the `provenscan` command
-    sealed.py             seals that show altered records, used by 02 and 03
+    sealed.py             seals that show altered records, used by 02, 03 and 10
+    versions.py           which version of ProvenScan this is, used by 05 and 10
     consent/              02
     gateway/              03  also changes login tokens for 09
     library/              04
@@ -18,7 +19,7 @@ provenscan/
     runners/              06, 15
     checks/{rbac,sqli,jwt}/   07, 08, 09
     checks/shared.py      what they have in common
-    findings/             10
+    findings/             10  repeats proofs, keeps findings, and checks fixes
     scoring/              11
     reports/              12
     code_inspection/      13
@@ -32,7 +33,7 @@ provenscan/
     approvals.yaml        written when a reviewer approves a test, the templates or the weak secrets
   deploy/                 containers, separate networks and their checks
   examples/               sample permission requests
-  data/                   consent records, the search database, plans, traces and all keys, never in git
+  data/                   consent records, findings, the search database, plans, traces and all keys, never in git
   evaluation_store/       answers, results and the sealed holdout set, never in git
   tests/
 ```

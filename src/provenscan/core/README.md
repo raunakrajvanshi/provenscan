@@ -15,7 +15,7 @@ plan (code) ──> one job for each test ──> AI with 10 tools ─> safety g
 |---|---|
 | The whole loop with a scripted model, also in real containers | Yes |
 | A run with the real model | Not tried yet. It needs approved tests and access to the AI provider |
-| Proving a finding | Yes, for all 23 tests, with the [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token checks](../checks/jwt/README.md) |
+| Proving a finding | Yes, for all 23 tests, with the [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token checks](../checks/jwt/README.md). Then [module 10](../findings/README.md) repeats each proof from the start |
 
 ## Use it
 ```bash
@@ -36,7 +36,7 @@ The model is Claude Opus 5.6. Its provider keeps the data for 30 days, so get ag
 | Status | Meaning | Checked by code |
 |---|---|---|
 | Completed | The steps were carried out | Every case was tried |
-| Not applicable | The test can't apply here | Has evidence or an exact quote. **A person accepts or rejects it** |
+| Not applicable | The test can't apply here | Has evidence or an exact quote. **A person accepts or rejects it**, and [the findings desk](../findings/README.md) keeps the decision |
 | Refused | The model said no | Never asked again, in other words or with another model |
 | Blocked | A rule, a missing approval or an unapproved test | Something really was blocked |
 | Failed | A limit, a fault, or the AI just stopped | Its evidence is kept |
