@@ -130,7 +130,7 @@ def check(runner: LangChainRunner, data: Path, *, real: bool) -> bool:
 def main() -> bool:
     if "--real" in sys.argv[1:]:
         try:
-            runner = TESTERS["langchain"]()
+            runner = TESTERS["langchain"](None)
         except EvaluationError as error:
             sys.exit(f"error: {error}")
         assert isinstance(runner, LangChainRunner)
@@ -144,7 +144,7 @@ def main() -> bool:
         library = World(Path(folder), ENTRIES).library
         data = Path(folder) / "data"
         model = ScriptedModel(script=scripted(app))
-        return check(LangChainRunner(model, "scripted", library, data), data, real=False)
+        return check(LangChainRunner("scripted", library, data, model=model), data, real=False)
 
 
 if __name__ == "__main__":

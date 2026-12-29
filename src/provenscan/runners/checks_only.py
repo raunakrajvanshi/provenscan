@@ -17,6 +17,7 @@ from provenscan.core.trace import Trace
 
 
 async def drive(session: JobSession) -> None:
+    session.check_tools(tool.name for tool in session.tools)  # no framework, so nothing is added
     await session.call("list_cases", {})
     for case in session.case_ids:
         await session.call("check_cases", {"cases": [case]})

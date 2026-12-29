@@ -15,6 +15,8 @@ from provenscan.core.tools import OFFERED, ToolFault, address
 from provenscan.gateway.sender import Reply
 from tests.agent_world import AgentWorld, finish, get, last_result, says
 
+pytestmark = pytest.mark.every_runner
+
 SOURCE = Path(__file__).parent.parent / "src/provenscan"
 BASE = "http://app:8080"
 ALLOWED = {
@@ -43,12 +45,12 @@ def test_the_ai_is_offered_exactly_the_agreed_tools(world: AgentWorld) -> None:
     world.go()
     assert world.model.offered
     for tools in world.model.offered:
-        assert {tool.name for tool in tools} == ALLOWED and len(tools) == len(ALLOWED)
+        assert sorted(tools) == sorted(ALLOWED)
 
 
 def test_an_invented_tool_does_nothing(world: AgentWorld) -> None:
     [first, *_] = results(world, ("run_shell", {"command": "ls"}), get())
-    assert "run_shell" in first and "not a valid tool" in first
+    assert "no tool called run_shell" in first or "No such tool" in first
     assert world.arrived == ["GET /notes/1"]
 
 

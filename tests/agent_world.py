@@ -1,10 +1,12 @@
-"""A tester with a scripted model. Everything else is real: LangChain, tools, gateway, consent."""
+"""A tester with a scripted model. Everything else is real: the framework, tools, gateway, consent.
+
+Tests marked `every_runner` run once with each framework, against a stand-in provider."""
 
 import asyncio
 import json
-from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
-from dataclasses import dataclass
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -17,19 +19,22 @@ from langchain_core.runnables import Runnable
 
 from provenscan.checks.shared import CheckResult, Hints
 from provenscan.core.planner import Ledger
-from provenscan.core.runner import RunJob, RunResult, TesterPack
+from provenscan.core.runner import RunJob, RunnerInfo, RunResult, TesterPack
 from provenscan.core.session import JobSession
 from provenscan.gateway.models import GatewayResult, Limits
 from provenscan.gateway.scope import Address
 from provenscan.gateway.sender import Reply
-from provenscan.runners.langchain_runner import LangChainRunner
+from provenscan.runners.frameworks import runner_class
+from provenscan.runners.langchain_runner import LangChainRunner, claude
+from provenscan.runners.shared import FrameworkRunner
 from tests import library_world
 from tests.consent_samples import OWNER
+from tests.fake_provider import Provider, Script, Turn, serve
 from tests.gateway_world import Live
 
 DONE = "I followed the steps, and nothing was wrong."
-Turn = AIMessage | Exception
-Script = Callable[[list[BaseMessage]], Turn]
+FRAMEWORK = ""
+"""Set by tests/conftest.py for a test that runs with every framework."""
 
 
 def says(
@@ -61,15 +66,15 @@ class ScriptedModel(BaseChatModel):
 
     script: Script
     seen: list[list[BaseMessage]] = []
-    offered: list[Any] = []
+    offered: list[list[str]] = []
 
     @property
     def _llm_type(self) -> str:
         return "scripted"
 
     def bind_tools(self, tools: Sequence[Any], **_: Any) -> Runnable[Any, AIMessage]:  # noqa: ANN401
-        self.offered.append(tools)
-        return self
+        self.offered.append([tool.name for tool in tools])
+        return self.bind(tools=[{"name": tool.name} for tool in tools])
 
     def _generate(
         self, messages: list[BaseMessage], stop: list[str] | None = None,
@@ -95,6 +100,13 @@ def in_turn(*turns: Turn) -> Script:
         return turn.model_copy(update={"id": None, "tool_calls": calls}, deep=True)
 
     return script
+
+
+def connection(name: str, provider: Provider) -> dict[str, Any]:
+    """What points a runner at the stand-in instead of the real provider."""
+    if name == "claude-sdk":
+        return {"address": provider.address, "key": "planted"}
+    return {"model": claude(base_url=provider.address or "http://127.0.0.1:1", api_key="planted")}
 
 
 def last_result(messages: list[BaseMessage]) -> str:
@@ -132,14 +144,29 @@ def settled(*, applies: bool = True) -> Generator[None]:
 
 
 @dataclass(frozen=True)
-class LoopRunner(LangChainRunner):
+class LoopRunner:
     """The real runner, without the checks that other tests cover."""
 
+    inside: FrameworkRunner
+    provider: Provider | None
     applies: bool = True
 
+    @property
+    def info(self) -> RunnerInfo:
+        return self.inside.info
+
     async def run(self, job: RunJob) -> RunResult:
-        with settled(applies=self.applies):
-            return await super().run(job)
+        with (
+            settled(applies=self.applies),
+            serve(self.provider) if self.provider else nullcontext(),
+        ):
+            return await self._connected().run(job)
+
+    def _connected(self) -> FrameworkRunner:
+        """The provider's address is only known once it's running."""
+        if not self.provider:
+            return self.inside
+        return replace(self.inside, **connection(self.inside.name, self.provider))
 
 
 class AgentWorld:
@@ -156,8 +183,14 @@ class AgentWorld:
             "permissions": {"rules": [{"role": "nurse", "action": "read", "resource": "notes"}]},
             "accounts": [{"alias": "nurse", "role": "nurse"}],
         } | pack)  # fmt: skip
-        self.model = ScriptedModel(script=in_turn(says(get()), says(finish())))
+        self.model = self._model(in_turn(says(get()), says(finish())))
         self.naps: list[float] = []
+
+    @property
+    def provider(self) -> Provider:
+        """The stand-in for the AI provider, in a test that runs with every framework."""
+        assert isinstance(self.model, Provider)
+        return self.model
 
     def _send(
         self, address: Address, _ip: str, method: str, _headers: Mapping[str, str],
@@ -198,11 +231,25 @@ class AgentWorld:
         }  # fmt: skip
         return RunJob(**(details | more))
 
-    def runner(self, script: Script | None = None, **more: Any) -> LangChainRunner:  # noqa: ANN401
+    def _model(self, script: Script) -> ScriptedModel | Provider:
+        return Provider(script) if FRAMEWORK else ScriptedModel(script=script, seen=[], offered=[])
+
+    def runner(
+        self,
+        script: Script | None = None,
+        *,
+        applies: bool = True,
+        **more: Any,  # noqa: ANN401
+    ) -> LoopRunner:
         if script:
-            self.model = ScriptedModel(script=script, seen=[], offered=[])
+            self.model = self._model(script)
         details: dict[str, Any] = {"data": self.folder / "data"} | more
-        return LoopRunner(self.model, "scripted", self.library, **details)
+        if isinstance(self.model, Provider):
+            details |= connection(FRAMEWORK, self.model)
+            kind = runner_class(FRAMEWORK)
+            return LoopRunner(kind("scripted", self.library, **details), self.model, applies)
+        inside = LangChainRunner("scripted", self.library, model=self.model, **details)
+        return LoopRunner(inside, None, applies)
 
     def go(self, *turns: Turn, job: RunJob | None = None, **more: Any) -> RunResult:  # noqa: ANN401
         runner = self.runner(in_turn(*turns) if turns else None, **more)

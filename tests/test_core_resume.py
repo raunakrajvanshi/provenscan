@@ -12,6 +12,8 @@ from provenscan.gateway.models import GatewayResult
 from tests.agent_world import AgentWorld, finish, get, in_turn, says
 from tests.consent_samples import OWNER
 
+pytestmark = pytest.mark.every_runner
+
 PLAN = ("JWT-03", "JWT-04", "JWT-01")
 
 

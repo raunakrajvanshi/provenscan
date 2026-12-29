@@ -4,31 +4,41 @@ import argparse
 import asyncio
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 
 from provenscan.core.runner import AgentRunner, Lessons
 from provenscan.evaluation.apps import EvaluationError, KnownApp, load, open_seeds
 from provenscan.evaluation.docker_bench import DockerBench
 from provenscan.evaluation.fakes import FAKES
 from provenscan.evaluation.gate import GateDecision, decide, gate
-from provenscan.evaluation.harness import Bench, Plan, evaluate, expected_tokens, save, saved
+from provenscan.evaluation.harness import (
+    Bench,
+    Plan,
+    evaluate,
+    expected_tokens,
+    save,
+    saved,
+)
 from provenscan.evaluation.holdout import MOST_USES, Holdout
 from provenscan.evaluation.release import everywhere, release
-from provenscan.evaluation.report import describe, totals
+from provenscan.evaluation.report import describe as describe_exam
+from provenscan.evaluation.report import totals
 from provenscan.learning.cli import classroom
 from provenscan.learning.lessons import LearningError
 from provenscan.learning.service import lessons_for_a_run
 from provenscan.runners import ready
+from provenscan.runners.frameworks import NAMES, open_runner
 
 
-def _langchain(lessons: Lessons | None = None) -> AgentRunner:
+def _open(name: str, lessons: Lessons | None = None) -> AgentRunner:
     if missing := ready.missing():
         raise EvaluationError(f"the tester isn't ready: {'; '.join(missing)}")
-    from provenscan.runners.langchain_runner import open_runner
-
-    return open_runner(ready.library(), ready.search(), ready.data(), lessons)
+    return open_runner(name, ready.library(), ready.search(), ready.data(), lessons)
 
 
-TESTERS: dict[str, Callable[[Lessons | None], AgentRunner]] = {"langchain": _langchain}
+TESTERS: dict[str, Callable[[Lessons | None], AgentRunner]] = {
+    name: partial(_open, name) for name in NAMES
+}
 """The real testers, which never get the answers."""
 
 
@@ -44,8 +54,8 @@ def _tester(
     raise EvaluationError(f"there is no tester called {name}. These exist: {known}")
 
 
-def _asks(*, agreed: bool) -> Callable[[Plan], bool]:
-    def confirm(plan: Plan) -> bool:
+def _asks(*, agreed: bool) -> Callable[[object], bool]:
+    def confirm(plan: object) -> bool:
         print(plan)
         if agreed:
             return True
@@ -88,7 +98,7 @@ def _run(args: argparse.Namespace, bench: Bench) -> None:
         evaluate(plan, runner, bench, confirm=_asks(agreed=args.yes), minutes=args.minutes)
     )
     path = save(done, results)
-    text = describe(done)
+    text = describe_exam(done)
     if args.report:
         args.report.write_text(text)
     print(f"\n{text}\nWith these results, the release gate would say: "

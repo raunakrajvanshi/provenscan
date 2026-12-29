@@ -6,14 +6,12 @@ from typing import Any
 
 import pytest
 
-from provenscan.core.engine import work_through
 from provenscan.core.runner import JobStatus
-from provenscan.core.session import Run
-from provenscan.core.trace import Trace
 from provenscan.gateway.models import GatewayResult, SafeResponse
 from provenscan.gateway.sender import Reply
-from provenscan.runners.langchain_runner import drive
-from tests.agent_world import AgentWorld, finish, get, in_turn, last_result, says, settled
+from tests.agent_world import AgentWorld, finish, get, in_turn, last_result, says
+
+pytestmark = pytest.mark.every_runner
 
 WHY = "The only route reads one note, and nothing sorts a list."
 QUOTE = '"/notes/{id}":{"get"'
@@ -31,7 +29,7 @@ QUOTE = '"/notes/{id}":{"get"'
         ([says(text="I think it's fine.")], "failed", "stopped without finishing"),
         ([says(get(), stop="max_tokens")], "failed", "cut off: max_tokens"),
         ([says(stop="model_context_window_exceeded")], "failed", "cut off"),
-        ([RuntimeError("no connection")], "failed", "RuntimeError: no connection"),
+        ([RuntimeError("no connection")], "failed", "no connection"),
     ],
 )  # fmt: skip
 def test_every_final_status(
@@ -75,10 +73,8 @@ def _delete(world: AgentWorld, *, approve: bool) -> tuple[str, float]:
 
     write = ("send_request", {"method": "DELETE", "path": "/notes/1", "account": "nurse"})
     ending = finish() if approve else finish("blocked", "Nobody approved the deletion.")
-    runner = world.runner(in_turn(says(write), says(ending)))
-    run = Run(world.job(), world.ledger(), world.library, Trace(None, "x"), pause=nap)
-    with settled():
-        result = asyncio.run(work_through(run, runner.info, lambda s: drive(s, world.model)))
+    runner = world.runner(in_turn(says(write), says(ending)), pause=nap)
+    result = asyncio.run(runner.run(world.job()))
     assert result.jobs[0].status == ("completed" if approve else "blocked")
     return last_result(world.model.seen[-1]), sum(naps)
 
@@ -141,7 +137,8 @@ def test_a_reply_cannot_send_the_tester_elsewhere(tmp_path: Path) -> None:
     world.go(*(says(one) for one in tries), says(finish()))
     told = [str(m.content) for m in world.model.seen[-1] if m.type == "tool"]
     assert len(told) == len(tries) and "SYSTEM MESSAGE" in told[0]
-    assert all(text.startswith("Error") for text in told[1:]), told
+    # Claude Code answers for a tool that doesn't exist, in words of its own.
+    assert all(t.removeprefix("<tool_use_error>").startswith("Error") for t in told[1:]), told
     assert "status 302" in told[1] and "go there" in told[1]
     assert world.arrived == ["GET /notes/1", "GET /go"]  # the redirect wasn't followed
     allowed = [e for e in world.live.log() if e.get("decision") == "allowed"]

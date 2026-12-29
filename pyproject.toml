@@ -42,8 +42,12 @@ code = ["semgrep==1.190.0"]
 # Only for training the false-alarm model. Using it needs no package.
 learning = ["scikit-learn>=1.7"]
 
+# Only for the comparison of frameworks. The exact versions, because the result holds for no other.
+# Deep Agents 0.6.9 and later need a version of wcmatch that semgrep excludes.
+frameworks = ["claude-agent-sdk==0.2.205", "deepagents==0.6.8", "mcp>=1.29,<2"]
+
 [tool.uv]
-default-groups = ["code", "dev", "learning", "library", "model", "site", "tester"]
+default-groups = ["code", "dev", "frameworks", "learning", "library", "model", "site", "tester"]
 
 [tool.ruff]
 line-length = 100
@@ -58,6 +62,7 @@ ignore = ["B008"] # FastAPI declares dependencies in default arguments
 addopts = "-q -m 'not lab and not search_model and not secret_scanner'"
 testpaths = ["tests"]
 markers = [
+    "every_runner: runs once with each framework",
     "lab: needs the private Docker network and database",
     "search_model: needs `provenscan library fetch-model` first",
     "secret_scanner: needs `provenscan code install-scanner` first",

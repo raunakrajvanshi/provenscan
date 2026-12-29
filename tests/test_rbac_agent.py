@@ -32,7 +32,7 @@ def drive(
     **more: Any,  # noqa: ANN401
 ) -> tuple[RunResult, list[str]]:
     model = ScriptedModel(script=script, seen=[], offered=[])
-    runner = LangChainRunner(model, "scripted", world.library, world.folder / "data")
+    runner = LangChainRunner("scripted", world.library, world.folder / "data", model=model)
     result = asyncio.run(runner.run(world.job(entry, **more)))
     seen: list[BaseMessage] = model.seen[-1]
     return result, [str(m.content) for m in seen if m.type == "tool"]

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import secrets
 from collections.abc import Sequence
 
@@ -79,6 +80,16 @@ def untrusted(text: str) -> str:
     """Wrap text that others wrote in a marker that nobody can guess, so it can't fake the end."""
     mark = f"untrusted-{secrets.token_hex(16)}"
     return f"<{mark}>\n{text}\n</{mark}>"
+
+
+def shorten(text: str, most: int) -> str:
+    """Cut a long result, and close every marker that the cut left open."""
+    if len(text) <= most:
+        return text
+    kept = text[:most]
+    opened = re.findall(r"<(untrusted-[0-9a-f]{32})>", kept)
+    ends = "".join(f"\n</{mark}>" for mark in opened if f"</{mark}>" not in kept)
+    return f"{kept}{ends}\nThis was cut after {most:,} of {len(text):,} characters. Ask for less."
 
 
 def project_text(job: RunJob) -> str:

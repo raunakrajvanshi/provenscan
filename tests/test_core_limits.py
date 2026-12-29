@@ -11,6 +11,8 @@ from provenscan.core.limits import PER_JOB, PER_RUN, Limits, Used
 from provenscan.gateway.models import GatewayResult
 from tests.agent_world import AgentWorld, finish, get, says
 
+pytestmark = pytest.mark.every_runner
+
 MANY = Limits(model_calls=99, tool_calls=99, tokens=10**9, seconds=60)
 
 
@@ -61,7 +63,7 @@ def test_a_slow_job_is_stopped_and_keeps_its_evidence(world: AgentWorld) -> None
         await asyncio.sleep(30 if request["url"].endswith("/2") else 0)
         return await world.ask(request)
 
-    result = world.go(*notes(9), job=world.job(ask=slow), per_job=limits(seconds=2.0))
+    result = world.go(*notes(9), job=world.job(ask=slow), per_job=limits(seconds=8))
     assert result.jobs[0].reason == "the job's limit was reached: time"
     assert len(world.ledger().jobs(world.live.run)[0].evidence) == 2
 

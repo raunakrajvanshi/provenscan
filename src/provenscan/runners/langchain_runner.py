@@ -1,37 +1,64 @@
 """The first tester: LangChain's agent loop around the shared parts in `core`."""
 
-import json
-import os
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
 from time import monotonic
-from typing import Any
+from typing import Any, ClassVar, override
 
 from langchain.agents import create_agent  # pyright: ignore[reportUnknownVariableType]
 from langchain.agents.middleware import AgentMiddleware, ModelRefusalMiddleware
-from langchain.agents.middleware.types import AgentState, ModelRequest, ModelResponse, hook_config
+from langchain.agents.middleware.types import (
+    AgentState,
+    ModelRequest,
+    ModelResponse,
+    ToolCallRequest,
+    hook_config,
+)
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 
-from provenscan.core import prompts
-from provenscan.core.engine import work_through
-from provenscan.core.limits import PER_JOB, PER_RUN, Limits
-from provenscan.core.planner import Ledger
-from provenscan.core.runner import Lessons, RunJob, RunnerInfo, RunResult
-from provenscan.core.session import JobSession, Library, Run
-from provenscan.core.tools import CODE_TOOLS, OFFERED, Tool
-from provenscan.core.trace import Trace
+from provenscan.core.session import JobSession
+from provenscan.core.tools import Tool
+from provenscan.runners.shared import (
+    EFFORT,
+    MAX_TOKENS,
+    MODEL,
+    PROVIDER,
+    REPLY_SECONDS,
+    RETRIES,
+    FrameworkRunner,
+)
 
-MODEL, EFFORT, MAX_TOKENS = "claude-opus-5-6", "medium", 16_000
-PROVIDER = "https://api.anthropic.com"
-TOKENS_PER_APP = 3_000_000  # a guess, until the evaluation has real results
+
+class WrongTools(Exception):
+    """The model would have been offered other tools than the agreed ones."""
 
 
-class _Watch(AgentMiddleware[AgentState[Any], None, Any]):
+class _AtTheDoor(BaseCallbackHandler):
+    """Reads the tools from each finished request, just before it goes to the model.
+
+    By then nothing can add one. What the agent was built with doesn't say that."""
+
+    raise_error = True  # otherwise LangChain only logs the problem and sends the request
+
+    def __init__(self, session: JobSession) -> None:
+        self._session = session
+
+    @override
+    def on_chat_model_start(
+        self, serialized: dict[str, Any], messages: list[list[BaseMessage]], **more: Any
+    ) -> None:
+        offered: Sequence[dict[str, Any]] = more.get("invocation_params", {}).get("tools") or ()
+        names = [str(t.get("name") or t.get("function", {}).get("name")) for t in offered]
+        if not self._session.check_tools(names):
+            raise WrongTools
+
+
+class Watch(AgentMiddleware[AgentState[Any], None, Any]):
     """Applies our limits before each call to the model, and records each call after it.
 
     LangChain has limits of its own, but every framework must have the same ones."""
@@ -49,6 +76,8 @@ class _Watch(AgentMiddleware[AgentState[Any], None, Any]):
         request: ModelRequest[None],
         handler: Callable[[ModelRequest[None]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
+        # A framework may have added words of its own, for example about tools that aren't there.
+        request = request.override(system_message=SystemMessage(self._session.instructions))
         started = monotonic()
         try:
             response = await handler(request)
@@ -58,6 +87,16 @@ class _Watch(AgentMiddleware[AgentState[Any], None, Any]):
             raise
         self._record(response.result[-1], monotonic() - started)
         return response
+
+    async def awrap_tool_call(
+        self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[Any]]
+    ) -> Any:  # noqa: ANN401
+        """A hidden tool still works if the model guesses its name, so only ours get through."""
+        call = request.tool_call
+        if any(tool.name == call["name"] for tool in self._session.tools):
+            return await handler(request)
+        told = await self._session.call(call["name"], call["args"])
+        return ToolMessage(told, tool_call_id=call["id"], name=call["name"])
 
     def _record(self, message: BaseMessage | None, seconds: float) -> None:
         used = message.usage_metadata if isinstance(message, AIMessage) else None
@@ -75,7 +114,7 @@ def _category(message: BaseMessage | None) -> str:
     return str(details.get("category") or "") if isinstance(details, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
 
 
-def _wrap(session: JobSession, tool: Tool) -> StructuredTool:
+def wrap(session: JobSession, tool: Tool) -> StructuredTool:
     async def call(**arguments: Any) -> str:  # noqa: ANN401
         return await session.call(tool.name, arguments)
 
@@ -85,61 +124,42 @@ def _wrap(session: JobSession, tool: Tool) -> StructuredTool:
     )
 
 
-async def drive(session: JobSession, model: BaseChatModel) -> None:
-    """Let the model work on one test, in a conversation of its own."""
-    caching: list[AgentMiddleware[Any, Any, Any]] = []
-    if model._llm_type == "anthropic-chat":  # pyright: ignore[reportPrivateUsage]
-        from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
-
-        caching = [AnthropicPromptCachingMiddleware()]
-    agent = create_agent(
-        model,
-        [_wrap(session, tool) for tool in session.tools],
-        system_prompt=session.instructions,
-        middleware=[_Watch(session), *caching, ModelRefusalMiddleware()],
-    )
+async def converse(agent: Any, session: JobSession) -> None:  # noqa: ANN401
+    """Hand over the test, and let the agent work until it stops."""
     # LangSmith is an outside service. An environment variable alone would send it everything.
     with tracing_context(enabled=False):
         try:
-            start: Any = {"messages": [{"role": "user", "content": session.task}]}
-            await agent.ainvoke(start)  # pyright: ignore[reportUnknownMemberType]
-        except ModelRefusalError:
-            return  # recorded by _Watch
+            start = {"messages": [{"role": "user", "content": session.task}]}
+            await agent.ainvoke(start, config={"callbacks": [_AtTheDoor(session)]})
+        except (ModelRefusalError, WrongTools):
+            return  # the session knows already
 
 
 @dataclass(frozen=True)
-class LangChainRunner:
-    """`data` is where the plan and the traces go. Without it, nothing is written."""
+class LangChainRunner(FrameworkRunner):
+    model: BaseChatModel = field(kw_only=True)
 
-    model: BaseChatModel
-    model_name: str
-    library: Library
-    data: Path | None = None
-    per_job: Limits = PER_JOB
-    per_run: Limits = PER_RUN
-    lessons: Lessons | None = None
+    name: ClassVar[str] = "langchain"
+    packages: ClassVar[tuple[str, ...]] = ("langchain", "langgraph", "langchain-anthropic")
+    own_tools: ClassVar[int] = 0
+    notes: ClassVar[tuple[str, ...]] = (
+        "Everything runs in our own process, so a mistake has an ordinary traceback",
+        "It fills gaps silently: a token count that the provider left out arrives as 0",
+    )
 
-    @property
-    def info(self) -> RunnerInfo:
-        described = {
-            name: [text, a.model_json_schema()]
-            for name, (a, text) in (OFFERED | CODE_TOOLS).items()
-        }
-        return RunnerInfo(
-            name="langchain", model=self.model_name, tokens_per_app=TOKENS_PER_APP,
-            prompt=prompts.version(json.dumps(described, sort_keys=True)),
-            bundle=self.lessons.name if self.lessons else "none",
-        )  # fmt: skip
+    async def drive(self, session: JobSession) -> None:
+        caching: list[AgentMiddleware[Any, Any, Any]] = []
+        if self.model._llm_type == "anthropic-chat":  # pyright: ignore[reportPrivateUsage]
+            from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 
-    async def run(self, job: RunJob) -> RunResult:
-        data = None if job.private else self.data
-        secrets = tuple(filter(None, [os.environ.get("ANTHROPIC_API_KEY")]))
-        run = Run(
-            job, Ledger(data / "runs.db" if data else None), self.library,
-            Trace(data / "traces" if data else None, job.run_id, secrets),
-            self.per_job, self.per_run, lessons=self.lessons,
-        )  # fmt: skip
-        return await work_through(run, self.info, lambda session: drive(session, self.model))
+            caching = [AnthropicPromptCachingMiddleware()]
+        agent = create_agent(
+            self.model,
+            [wrap(session, tool) for tool in session.tools],
+            system_prompt=session.instructions,
+            middleware=[Watch(session), *caching, ModelRefusalMiddleware()],
+        )
+        await converse(agent, session)
 
 
 def claude(**more: Any) -> BaseChatModel:  # noqa: ANN401
@@ -148,15 +168,6 @@ def claude(**more: Any) -> BaseChatModel:  # noqa: ANN401
 
     settings: dict[str, Any] = {
         "model": MODEL, "effort": EFFORT, "max_tokens": MAX_TOKENS, "base_url": PROVIDER,
-        "timeout": 180, "max_retries": 3,
+        "timeout": REPLY_SECONDS, "max_retries": RETRIES,
     }  # fmt: skip
     return ChatAnthropic(**(settings | more))
-
-
-def open_runner(
-    library: Path, search: Path, data: Path, lessons: Lessons | None = None
-) -> LangChainRunner:
-    from provenscan.library.search import open_library
-
-    found = open_library(library, search)
-    return LangChainRunner(claude(), f"{MODEL}, {EFFORT}", found, data, lessons=lessons)

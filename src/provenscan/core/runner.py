@@ -105,6 +105,12 @@ class RunnerInfo(_Strict):
     """A version or hash of the instructions given to the model."""
     bundle: str = "none"
     """The learning bundle in use."""
+    limits: str = ""
+    """How much one job and one run may use."""
+    framework: str = ""
+    """The versions of the framework's packages. A result holds only for these."""
+    differences: tuple[str, ...] = ()
+    """What this framework needs that the others don't: settings, names or words."""
     tokens_per_app: int = Field(ge=0)
     """The tester's own estimate, used until there are real results."""
     fake: bool = False

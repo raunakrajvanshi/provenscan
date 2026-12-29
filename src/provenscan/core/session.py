@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from time import monotonic, time
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -32,6 +32,10 @@ if TYPE_CHECKING:  # searching needs large packages, which only a real run loads
     from provenscan.library.search import Passage
 
 MOST_BODY, MOST_REDIRECT = 6000, 1000
+WRONG_TOOLS = "the AI's tools aren't the agreed ones"
+MOST_RESULT = 45_000
+"""No tool says more at once. Beyond about 50,000 characters, some frameworks put a result in a file
+that the AI can't open."""
 RATE_TRIES, RATE_PAUSE = 40, 0.5
 APPROVAL_SECONDS, APPROVAL_PAUSE = 240, 3
 # After one of these, no other test of the run can work either.
@@ -126,7 +130,7 @@ class JobSession:
         self.over: Over | None = None
         self._used, self._turn = Used(), asyncio.Lock()
         self._replies: dict[str, _Reply] = {}
-        self._stopped_by_rule = False
+        self._stopped_by_rule = self._tools_agreed = False
         self._faults: set[str] = set()
         self._clean = Redactor().secrets
         calls: dict[str, Callable[[Any], Awaitable[str]]] = {
@@ -151,6 +155,22 @@ class JobSession:
 
     # The model
 
+    def check_tools(self, offered: Iterable[str]) -> bool:
+        """Every framework must say which tools the AI is really offered, before any can be used.
+
+        One too many could reach the network or this computer without the safety gateway, and it
+        would be there in every other test too. So anything but the agreed list ends the run."""
+        seen, agreed = sorted(offered), sorted(tool.name for tool in self.tools)
+        self._tools_agreed = seen == agreed
+        if not self._tools_agreed:
+            extra = ", ".join(name for name in dict.fromkeys(seen) if name not in agreed) or "none"
+            missing = ", ".join(name for name in agreed if name not in seen) or "none"
+            self._end(
+                "failed", f"{WRONG_TOOLS}, so nothing was started. Extra: {extra}. "
+                f"Missing: {missing}", ends_run=True,
+            )  # fmt: skip
+        return self._tools_agreed
+
     def may_think(self) -> bool:
         """Ask this before every call to the model. If it's no, the job is over."""
         if not self.over:
@@ -172,7 +192,7 @@ class JobSession:
             "model call", self.entry.id, input_tokens=input_tokens, output_tokens=output_tokens,
             seconds=round(seconds, 2), stop=stop, text=text,
         )  # fmt: skip
-        if input_tokens is None or output_tokens is None:
+        if not input_tokens or output_tokens is None:  # LangChain makes a 0 of a missing count
             self._end("failed", "the AI provider didn't say how many tokens it used")
         elif stop not in (*_GOOD_STOPS, "refusal"):
             self._end("failed", f"the model's reply was cut off: {stop or 'no reason given'}")
@@ -230,6 +250,8 @@ class JobSession:
     async def call(self, name: str, raw: dict[str, Any]) -> str:
         """Run one tool, and always answer with text. One at a time, even if several are asked."""
         async with self._turn:
+            if not self.over and not self._tools_agreed:
+                self._end("failed", "nobody checked which tools the AI has", ends_run=True)
             if not self.over:
                 self._check_limits(thinking=False)
             if self.over:
@@ -246,7 +268,7 @@ class JobSession:
                 "tool call", self.entry.id, tool=name, arguments=raw, error=fault,
                 seconds=round(monotonic() - started, 2), result=text[: tools.LONGEST_RESULT],
             )  # fmt: skip
-            return self._clean(text)
+            return prompts.shorten(str(self._clean(text)), MOST_RESULT)
 
     def _repeated(self, name: str, raw: dict[str, Any], text: str) -> None:
         text = text.partition("<untrusted-")[0]  # the mark after this is always new

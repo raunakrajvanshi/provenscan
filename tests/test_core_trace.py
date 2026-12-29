@@ -9,6 +9,8 @@ from provenscan.core.trace import Trace, read_trace
 from provenscan.gateway.sender import Reply
 from tests.agent_world import AgentWorld, finish, get, says
 
+pytestmark = pytest.mark.every_runner
+
 PASSWORD = "Lab-12 & <secret>"  # the test account's own, from tests/gateway_world.py
 JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXlhIn0.c2lnbmF0dXJlLXRleHQ"
 API_KEY = "sk-ant-api03-planted-Key_0123456789"

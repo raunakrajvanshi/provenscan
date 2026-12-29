@@ -224,6 +224,7 @@ def test_an_input_that_only_a_request_showed_can_be_repeated(tmp_path: Path) -> 
     world.pack = world.pack.model_copy(update={"openapi": whole | {"paths": paths}})
 
     async def look_and_check(job: session.JobSession) -> None:
+        job.check_tools(tool.name for tool in job.tools)
         await job.call("send_request", {"method": "GET", "path": path, "account": "admin_north",
                                         "query": {name: "NORTH"}})  # fmt: skip
         await job.call("list_cases", {})
