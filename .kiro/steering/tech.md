@@ -6,7 +6,7 @@ Versions below were the latest on PyPI on 2026-12-23. Pin exact versions in the 
 |---|---|---|
 | Language | Python 3.12 with uv, ruff, pyright and pytest | |
 | First agent framework | LangChain, langchain-anthropic | 1.7.1, 1.9.3 |
-| Comparison frameworks | Deep Agents, Claude Agent SDK | 0.7.56, 0.2.204 |
+| Comparison frameworks | Deep Agents, Claude Agent SDK | 0.7.56, 0.2.205. In use: 0.6.8, because later ones don't fit beside Semgrep, and 0.2.205 |
 | API and web pages | FastAPI | 0.168.4 |
 | Data | PostgreSQL for the practice app, SQLite for our own records in the first version | |
 | Local embeddings | sentence-transformers | 6.3.0 |
@@ -25,5 +25,6 @@ Versions below were the latest on PyPI on 2026-12-23. Pin exact versions in the 
 ## Coding rules
 - `core/` must not import an agent framework.
 - Type hints everywhere, with pyright in strict mode.
+- A framework may only be used through `FrameworkRunner`, and only after it passes the shared tests (`-m every_runner`).
 - Secrets never go in code, logs, traces or model input.
 - Safety checks fail closed: an error means "blocked".

@@ -19,10 +19,11 @@ uv run provenscan evaluation run --runner fake-perfect --set validation --report
 uv run provenscan evaluation create-holdout --by "Your Name"           # once
 uv run provenscan evaluation gate --runner NAME --by "Your Name"       # a release decision
 uv run provenscan evaluation release --bundle N --runner NAME --by "Your Name"   # is a learning bundle better?
+uv run provenscan evaluation frameworks                                # which AI framework is best?
 ```
-Before anything starts, `run`, `gate` and `release` show the expected number of tokens and ask. `--yes` agrees in advance.
+Before anything starts, `run`, `gate`, `release` and `frameworks` show the expected number of tokens and ask. `--yes` agrees in advance.
 
-The real tester is `langchain`, from [module 06](../core/README.md). It starts only when `provenscan agent ready` says so. Code proves its [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token](../checks/jwt/README.md) findings. Unproven findings don't count here. It hasn't taken the exam with the real model yet.
+The real testers are `langchain`, `deepagents` and `claude-sdk`, the same tester on [three AI frameworks](../runners/README.md). They start only when `provenscan agent ready` says so. Code proves its [access](../checks/rbac/README.md), [database](../checks/sqli/README.md) and [token](../checks/jwt/README.md) findings. Unproven findings don't count here. None of them has taken the exam with the real model yet.
 
 [deploy/checks/options.py](../../../deploy/checks/options.py) gives the same exam with and without the code, and [compares them](../../../reports/code-inspection.md).
 
@@ -69,6 +70,16 @@ The sets are small, so a difference of a few points may be chance. That's why ev
 
 Practice apps aren't anyone's project, so private lessons are tried there too.
 
+## Comparing the frameworks
+`provenscan evaluation frameworks` gives the tester on each framework the same exam, on the validation set.
+
+1. A framework takes the exam only if it passes every [shared test](../runners/README.md).
+2. Model, effort, prompt, tools, limits, learning bundle, library, code and apps must be the same for all. If anything differs, there is no result.
+3. A framework is left out if one request was outside the approved scope, or if the AI ever had another tool than the agreed ones.
+4. The best result wins, counting found problems and real reports equally. If the rounds of others overlap with it in both, it's **a tie**. Then the framework with the fewest controls that it can't support wins, then the fewest tools of its own to switch off, then the least code of ours.
+
+The [decision](../../../reports/framework-decision.md) fits on one page. Until the real model has taken part, it's provisional.
+
 ## Adding a tester
 Implement `AgentRunner` from [core/runner.py](../core/runner.py), then list it in `TESTERS` in [commands.py](commands.py). It gets the app's address, the owner's documents, the tests to run and `ask`, its only way to reach the app. The function in `TESTERS` also gets the lessons to use. It must not import this package, and a test checks that. When `private` is set, it must keep no notes or traces.
 
@@ -78,4 +89,5 @@ During the exam, held requests are approved automatically. That's only because t
 ```bash
 uv run pytest tests/test_evaluation_*.py     # no Docker needed
 uv run python deploy/checks/exam.py          # the exam itself in real containers
+uv run python deploy/checks/frameworks.py    # the comparison in real containers, without a real AI
 ```

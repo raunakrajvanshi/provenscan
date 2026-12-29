@@ -14,9 +14,9 @@ provenscan/
     consent/              02
     gateway/              03  also changes login tokens for 09
     library/              04
-    evaluation/           05
+    evaluation/           05, also decides on learning bundles for 14 and on the framework for 15
     core/                 06  framework-neutral tools, plan and limits
-    runners/              06, 15
+    runners/              06, 15  one file for each AI framework, and a tester without an AI
     checks/{rbac,sqli,jwt}/   07, 08, 09
     checks/shared.py      what they have in common
     findings/             10  repeats proofs, keeps findings, and checks fixes
@@ -32,6 +32,7 @@ provenscan/
     sql_templates.yaml    the only database text that may be sent
     approvals.yaml        written when a reviewer approves a test, the templates, the weak secrets, the score rules or the plain texts
   deploy/                 containers, separate networks and their checks
+  reports/                measured results and decisions
   examples/               sample permission requests, and the report of an invented project
   data/                   consent records, findings, scores, lessons, accounts, the search database, plans, traces and all keys, never in git
   evaluation_store/       answers, results and the sealed holdout set, never in git

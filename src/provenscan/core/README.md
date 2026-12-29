@@ -8,7 +8,7 @@ plan (code) ──> one job for each test ──> AI with 10 tools ─> safety g
      └── every job ends with one status         └── reports with evidence. Code makes the cases and proves problems
 ```
 
-`core/` knows no AI framework. [runners/langchain_runner.py](../runners/langchain_runner.py) connects it to LangChain, and module 15 can connect others to the same parts.
+`core/` knows no AI framework. [runners/](../runners/README.md) connects it to LangChain, Deep Agents or the Claude Agent SDK.
 
 ## What works today
 | | |
@@ -60,7 +60,7 @@ The AI gets the approved advice for its own test from the [learning bundle](../l
 Start it again with the same run ID. Finished jobs are kept, and the interrupted one starts again. Consent is asked for first, and without a clear yes nothing continues. The gateway ends a run after 60 minutes, so this helps only within that time.
 
 ## What the AI can't do
-- Use a shell, files or the internet. It has ten tools, and with Option 2 four more that read a copy of the code. A test fails if there's another one.
+- Use a shell, files or the internet. It has ten tools, and with Option 2 four more that read a copy of the code. If a framework offers it any other tool, the run ends before anything is done.
 - Name a host. It gives a path, and code writes the address.
 - See a password or a login token, or send a token of its own in a JWT test.
 - Write a database test. Code fills in approved templates, and the AI may only suggest a plain word.
@@ -72,7 +72,7 @@ Start it again with the same run ID. Finished jobs are kept, and the interrupted
 
 ## Checks
 ```bash
-uv run pytest tests/test_core_*.py tests/test_runner_*.py tests/test_agent_*.py
+uv run pytest tests/test_core_*.py tests/test_runner*.py tests/test_agent_*.py     # most of them with each framework
 uv run python deploy/checks/agent.py          # one job per area in real containers, scripted model
 uv run python deploy/checks/agent.py --real   # the same with the real model
 ```
