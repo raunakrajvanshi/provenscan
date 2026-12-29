@@ -8,12 +8,18 @@ from urllib.parse import quote, quote_plus
 GONE = "[removed]"
 _SECRET_NAMES = r"pass(?:word|wd|code)?|pwd|secret|token|api[_-]?key|authorization|cookie|session"
 SECRET_NAME = re.compile(_SECRET_NAMES, re.IGNORECASE)
+# A product decides how long its replies are, and one that takes minutes to clean would stop the
+# gateway. So the patterns for secrets never start again in the middle of a word and never give
+# back what they have read (`++` and `*+`). Otherwise the time grows with the square of the length.
 _TOKENS = re.compile(r"eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*){0,4}")
 _BEARER = re.compile(r"\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}", re.IGNORECASE)
 _JSON_FIELD = re.compile(
-    rf'("[^"]*(?:{_SECRET_NAMES})[^"]*"\s*:\s*)"(?:[^"\\]|\\.)*"', re.IGNORECASE
+    rf'("(?=[^"]*?(?:{_SECRET_NAMES}))[^"]*+"\s*:\s*)"(?:[^"\\]|\\.)*"', re.IGNORECASE
 )
-_FORM_FIELD = re.compile(rf"([\w-]*(?:{_SECRET_NAMES})[\w-]*=)[^&\s\"']+", re.IGNORECASE)
+_FORM_FIELD = re.compile(
+    rf"(?<![\w-])((?=[\w-]*?(?:{_SECRET_NAMES}))[\w-]++=)[^&\s\"']+", re.IGNORECASE
+)
+# These do start again at each letter. That's why `everything` uses them on a limited text only.
 _PERSONAL = re.compile(
     r"[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+"  # email addresses
     r"|(?<![\w-])\+?\d[\d ().-]{7,}\d(?![\w-])"  # phone, card and identity numbers
@@ -47,5 +53,7 @@ class Redactor:
 
     def everything(self, text: str, longest: int = 300) -> str:
         """For the log: no passwords, tokens or personal data."""
-        text = _PERSONAL.sub(GONE, self.secrets(text))
-        return text if len(text) <= longest else text[:longest] + "..."
+        text = self.secrets(text)
+        part = _PERSONAL.sub(GONE, text[: 10 * longest])
+        whole = len(text) <= 10 * longest and len(part) <= longest
+        return part if whole else part[:longest] + "..."
