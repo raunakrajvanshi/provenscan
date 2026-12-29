@@ -16,7 +16,7 @@ def _percent(count: Count) -> str:
     return "none" if count.rate is None else f"{float(count.rate):.1%}"
 
 
-def _range(spread: Spread | None) -> str:
+def range_of(spread: Spread | None) -> str:
     return f"{_percent(spread.lowest)} to {_percent(spread.highest)}" if spread else "none"
 
 
@@ -39,7 +39,7 @@ def totals(metrics: Metrics) -> list[str]:
         *((AREA_NAMES[area], metrics.area(area), metrics.spread(area)) for area in AREAS),
         ("**Total**", metrics.total, metrics.spread()),
     ):
-        rows.append((name, tally.found, _range(found), tally.real, _range(real)))
+        rows.append((name, tally.found, range_of(found), tally.real, range_of(real)))
     return [
         *table("| Area | Planted problems found | By round | Reports that were real | By round |",
                 rows),

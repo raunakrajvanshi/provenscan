@@ -26,9 +26,10 @@ def add(modules: Any) -> None:  # noqa: ANN401
     actions = evaluation.add_subparsers(dest="action", required=True)
     actions.add_parser("sets", help="list the sets, and how often the holdout set was used")
 
-    def exam(name: str, text: str) -> Any:  # noqa: ANN401
+    def exam(name: str, text: str, *, one: bool = True) -> Any:  # noqa: ANN401
         command = actions.add_parser(name, help=text)
-        command.add_argument("--runner", required=True, help="the tester's name")
+        if one:
+            command.add_argument("--runner", required=True, help="the tester's name")
         command.add_argument("--repeats", type=int, default=3, help="at least 3 (default)")
         command.add_argument(
             "--minutes", type=float, default=60, help="limit for one run, at most 60"
@@ -45,6 +46,9 @@ def add(modules: Any) -> None:  # noqa: ANN401
     releasing.add_argument("--bundle", type=int, required=True, help="its number")
     releasing.add_argument("--by", required=True, help="your full name, as a security lead")
     releasing.add_argument("--report", type=Path, help="also write the result to this file")
+    comparing = exam("frameworks", "compare the three AI frameworks, and choose one", one=False)
+    comparing.add_argument("--report", type=Path, help="also write the details to this file")
+    comparing.add_argument("--decision", type=Path, help="also write the decision to this file")
     creating = actions.add_parser("create-holdout", help="pick new secret apps")
     creating.add_argument("--by", required=True, help="your full name")
     creating.add_argument("--replace", action="store_true", help="forget the old set for good")

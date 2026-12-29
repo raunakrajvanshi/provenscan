@@ -18,12 +18,12 @@ Sub-tasks marked `*` are optional. Numbers after each sub-task point to acceptan
   - [x] 2.4 Record setting and prompt differences
     - _Requirements: 1.3_
 
-- [ ] 3. Compare
-  - [ ] 3.1 Fix one shared configuration and run all three
+- [x] 3. Compare
+  - [x] 3.1 Fix one shared configuration and run all three
     - _Requirements: 1.2, 3.2_
-  - [ ] 3.2 Report metrics and exclude any unsafe runner
+  - [x] 3.2 Report metrics and exclude any unsafe runner
     - _Requirements: 2.4, 3.1_
 
-- [ ] 4. Decide
-  - [ ] 4.1 Apply the tie rule and write the decision record
+- [x] 4. Decide
+  - [x] 4.1 Apply the tie rule and write the decision record
     - _Requirements: 3.3, 3.4_

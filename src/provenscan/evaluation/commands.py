@@ -10,9 +10,11 @@ from provenscan.core.runner import AgentRunner, Lessons
 from provenscan.evaluation.apps import EvaluationError, KnownApp, load, open_seeds
 from provenscan.evaluation.docker_bench import DockerBench
 from provenscan.evaluation.fakes import FAKES
+from provenscan.evaluation.frameworks import compare, describe, record
 from provenscan.evaluation.gate import GateDecision, decide, gate
 from provenscan.evaluation.harness import (
     Bench,
+    Evaluation,
     Plan,
     evaluate,
     expected_tokens,
@@ -105,6 +107,35 @@ def _run(args: argparse.Namespace, bench: Bench) -> None:
           f"{_verdict(gate(done.metrics, None))}\n\nsaved in {path}")  # fmt: skip
 
 
+def _frameworks(args: argparse.Namespace, bench: Bench) -> None:
+    """The same exam for the tester on each framework, and then a decision."""
+    seeds = open_seeds("validation")
+    apps = load("validation", seeds)
+    runners = [_tester(name) for name in NAMES]
+    earlier, runs = saved(args.store / "results"), len(apps) * args.repeats
+    plans = {
+        runner.info.name: Plan("validation", seeds.id, apps, args.repeats,
+                               expected_tokens(runner.info, runs, earlier))
+        for runner in runners
+    }  # fmt: skip
+    if not _asks(agreed=args.yes)("\n".join(f"{name}: {plan}" for name, plan in plans.items())):
+        raise EvaluationError("cancelled before anything was run")
+
+    async def measure(runner: AgentRunner) -> Evaluation:
+        done = await evaluate(plans[runner.info.name], runner, bench, confirm=lambda _: True,
+                              minutes=args.minutes)  # fmt: skip
+        save(done, args.store / "results")
+        return done
+
+    done = asyncio.run(compare(runners, measure, real=True))
+    decision, details = record(done), describe(done)
+    if args.report:
+        args.report.write_text(details)
+    if args.decision:
+        args.decision.write_text(decision)
+    print(f"\n{decision}\n{details}")
+
+
 def _release(args: argparse.Namespace, bench: Bench, holdout: Holdout) -> int:
     """Try a learning bundle on unseen apps, and release it only if it's better."""
     learning, seeds = classroom(), open_seeds("validation")
@@ -148,6 +179,8 @@ def run(args: argparse.Namespace, bench: Callable[[], Bench] = DockerBench) -> i
                 print("the holdout set is ready. Keep its key where no tester can read it")
             case "run":
                 _run(args, bench())
+            case "frameworks":
+                _frameworks(args, bench())
             case "release":
                 return _release(args, bench(), holdout)
             case _:
