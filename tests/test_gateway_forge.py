@@ -30,11 +30,12 @@ from provenscan.gateway.tokens import (
 )
 
 NOW = int(time.time())
+LATER = NOW + 86_400  # longer than any run of all tests, because these are made at its start
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OWN = OwnKey()
 MINE = {"sub": "nurse.1", "role": "nurse", "iss": "https://a.test", "aud": "app", "iat": NOW,
-        "exp": NOW + 300, "jti": "one"}  # fmt: skip
-THEIRS = MINE | {"sub": "admin.1", "role": "admin", "iat": NOW + 9, "exp": NOW + 309, "jti": "two"}
+        "exp": LATER, "jti": "one"}  # fmt: skip
+THEIRS = MINE | {"sub": "admin.1", "role": "admin", "iat": NOW + 9, "exp": LATER + 9, "jti": "two"}
 HOST = "http://keyhost:8081"
 WEAK = read_weak_secrets()
 
@@ -185,7 +186,8 @@ def test_strange_text_never_causes_a_fault(text: str) -> None:
 def test_the_tester_learns_names_and_not_contents() -> None:
     about = describe(rs256(MINE), NOW)
     assert about and (about.alg, about.key_id) == ("RS256", "main")
-    assert (about.issuer, about.audience, about.lasts) == ("https://a.test", ("app",), 300)
+    assert (about.issuer, about.audience) == ("https://a.test", ("app",))
+    assert about.lasts == LATER - NOW
     assert set(about.claims) == set(MINE)
     shown = about.model_dump_json()
     assert "nurse" not in shown and rs256(MINE).split(".")[2] not in shown
